@@ -1,0 +1,14 @@
+{
+  "name": "linelapse",
+  "version": "0.1.0",
+  "description": "Replay a file's git history like a film, and see which lines an AI agent wrote.",
+  "type": "module",
+  "license": "MIT",
+  "author": "TosunDebug",
+  "repository": { "type": "git", "url": "git+https://github.com/TosunDebug/linelapse.git" },
+  "bin": { "linelapse": "bin/linelapse.js" },
+  "files": ["bin", "src", "LICENSE", "THIRD_PARTY.md"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["git", "history", "cli", "ai", "blame", "visualization"]
+}

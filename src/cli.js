@@ -1,0 +1,137 @@
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { UserError } from './errors.js';
+import { buildHistory } from './history.js';
+import { renderHtml } from './html.js';
+import { startServer } from './server.js';
+import { openBrowser } from './open.js';
+
+const HELP = `Usage: linelapse <file> [options]
+
+Replay the git history of one file in your browser.
+
+  --repo <dir>       repository (the file path is relative to it)
+  --rev <rev>        end at this revision (default: HEAD)
+  --since <date>     only commits after this date
+  --max <n>          at most n commits, newest kept (default: 300)
+  --html [path]      write a single HTML file instead of serving
+  --force            let --html overwrite an existing file
+  --json             print the data to stdout
+  --port <n>         server port (default: random)
+  --no-open          do not open the browser
+  --redact-authors   replace names with "Author N"
+  --help, --version
+`;
+
+const OPTIONS = {
+  repo: { type: 'string' }, rev: { type: 'string' }, since: { type: 'string' }, max: { type: 'string' },
+  html: { type: 'string' }, force: { type: 'boolean' }, json: { type: 'boolean' }, port: { type: 'string' },
+  'no-open': { type: 'boolean' }, 'redact-authors': { type: 'boolean' }, help: { type: 'boolean' }, version: { type: 'boolean' },
+};
+
+function integer(name, value, min, max) {
+  const n = Number(value);
+  if (!/^\d+$/.test(value) || n < min || n > max) throw new UserError(`--${name} must be a whole number from ${min} to ${max}`, 2);
+  return n;
+}
+
+function parse(argv) {
+  // --html takes an optional value, which parseArgs cannot express: rewrite it to --html=value first.
+  const args = [];
+  let borrowed = null;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--') {
+      args.push(...argv.slice(i));
+      break;
+    }
+    if (argv[i] !== '--html') args.push(argv[i]);
+    else if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('-')) args.push(`--html=${(borrowed = argv[++i])}`);
+    else args.push('--html=');
+  }
+  let values, positionals;
+  try {
+    ({ values, positionals } = parseArgs({ args, options: OPTIONS, allowPositionals: true }));
+  } catch (error) {
+    throw new UserError(error.message.split(/\. |\n/)[0], 2);
+  }
+  // `linelapse --html app.js`: the word after --html was the input file.
+  if (!positionals.length && borrowed !== null && values.html === borrowed) {
+    positionals = [borrowed];
+    values.html = '';
+  }
+  return { values, positionals };
+}
+
+const real = (path) => {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+};
+
+function writeHtml(target, html, force, source) {
+  if (real(target) === real(source)) throw new UserError(`Refusing to overwrite the source file: ${target}`);
+  try {
+    writeFileSync(target, html, { flag: force ? 'w' : 'wx' });
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new UserError(`${target} already exists (use --force to overwrite)`);
+    throw new UserError(`Cannot write ${target}: ${error.code}`);
+  }
+}
+
+async function serve(html, port, open) {
+  const { server, url } = await startServer(html, port).catch((error) => {
+    throw new UserError(`Cannot listen on port ${port}: ${error.code}`);
+  });
+  process.stdout.write(`linelapse is playing at ${url}  (Ctrl+C to stop)\n`);
+  if (open) openBrowser(url);
+  await new Promise((done) => {
+    const stop = () => {
+      server.close(done);
+      server.closeAllConnections();
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+}
+
+async function run(argv) {
+  const { values, positionals } = parse(argv);
+  if (values.help) return process.stdout.write(HELP);
+  if (values.version) {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    return process.stdout.write(`${version}\n`);
+  }
+  if (positionals.length !== 1) throw new UserError('Expected exactly one file (see --help)', 2);
+  if (values.json && values.html !== undefined) throw new UserError('Use either --json or --html', 2);
+  const port = values.port === undefined ? 0 : integer('port', values.port, 0, 65535);
+  const data = await buildHistory({
+    file: positionals[0],
+    repo: values.repo,
+    rev: values.rev,
+    since: values.since,
+    max: values.max === undefined ? undefined : integer('max', values.max, 1, 100000),
+    redactAuthors: values['redact-authors'],
+    warn: (message) => process.stderr.write(`linelapse: ${message}\n`),
+  });
+  if (values.json) return process.stdout.write(`${JSON.stringify(data)}\n`);
+  const html = renderHtml(data);
+  if (values.html === undefined) return serve(html, port, !values['no-open']);
+  const target = values.html || `${basename(data.file)}.linelapse.html`;
+  writeHtml(target, html, values.force, resolve(values.repo ?? '.', positionals[0]));
+  process.stdout.write(`Wrote ${target} (${data.commits.length} commits)\n`);
+}
+
+export async function main(argv) {
+  // A closed pipe (`--json | head`) is not an error.
+  process.stdout.on('error', (e) => { if (e.code !== 'EPIPE') throw e; });
+  try {
+    await run(argv);
+    return 0;
+  } catch (error) {
+    process.stderr.write(`linelapse: ${String(error.message).split('\n')[0]}\n`);
+    return error.exitCode ?? 1;
+  }
+}
