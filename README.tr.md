@@ -107,7 +107,7 @@ Sonra örneğin "src/app.js nasıl evrildi?" veya "burada hangi satırları ajan
 - Taşınan satır silinip yeniden eklenmiş görünür ve taşıyan commit'e yazılır.
 - Tanınmayacak kadar değişen satır yeni bir satır sayılır.
 - İkili dosyalar ve 2 MB'ı aşan sürümler gösterilmez.
-- Merge commit'leri alınmaz; yalnız bitiş revizyonundaki dosyayı tutturmak için gereken son merge eklenir.
+- Film ana hattı (ilk ebeveyn) izler. Merge, ana hatta neyi değiştirdiyse onu gösterir; getirdiği satırlar onları yazan yan dal commit'ine yazılır.
 - Çok büyük yeniden yazımlar yaklaşık eşleştirilir.
 
 ## Teşekkür

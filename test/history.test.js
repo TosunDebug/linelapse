@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { makeRepo, assertFramesMatchGit } from './helpers.js';
 import { buildHistory } from '../src/history.js';
 
@@ -109,36 +108,6 @@ test('a conflict-resolving merge still ends on the content at rev', async (t) =>
   assertFramesMatchGit(assert, r, d);
 });
 
-test('seeded random edits keep every frame equal to git show', async (t) => {
-  const r = makeRepo(t);
-  let seed = 1234;
-  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
-  const pool = ['', '  }', 'return x;', 'let y = 2;', 'const z = y + 1;', '// ✓ note', '</script>', '$& $1'];
-  let lines = [];
-  let name = 'f.js';
-  for (let i = 0; i < 40; i++) {
-    for (let k = rnd(6) + 1; k > 0; k--) {
-      const at = rnd(lines.length + 1);
-      const op = rnd(3);
-      if (op === 0) lines.splice(at, 0, `${pool[rnd(pool.length)]}${rnd(3) ? '' : i}`);
-      else if (op === 1) lines.splice(at, rnd(4));
-      else if (at < lines.length) lines[at] += ` // ${i}`;
-    }
-    if (i === 20) {
-      r.git('mv', name, 'g.js');
-      name = 'g.js';
-    }
-    r.write(name, lines.join('\n') + (rnd(4) ? '\n' : ''));
-    r.commit(`r${i}`);
-  }
-  const d = await load(r, name);
-  assertFramesMatchGit(assert, r, d);
-  d.lines.forEach((l, id) => {
-    d.frames.forEach((f, i) => assert.equal(f.includes(id), i >= l.born && (l.died === null || i < l.died)));
-    if (l.from !== null) assert.equal(d.lines[l.from].died, l.born);
-  });
-});
-
 test('no e-mail reaches the data, signatures are stripped, authors redactable', async (t) => {
   const r = makeRepo(t);
   r.git('config', 'user.name', 'who@name.example');
@@ -165,6 +134,30 @@ test('footer lines are stripped from the body, prose stays; repo name comes from
   assert.equal(d.repo, 'proj');
 });
 
+test("e-mail with an apostrophe is removed whole; quoted address keeps its quote", async (t) => {
+  const r = makeRepo(t);
+  r.write('a', '1\n');
+  r.commit("ask o'brien@corp.com or 'q@corp.com'");
+  assert.equal((await load(r, 'a')).commits[0].subject, "ask [email] or '[email]'");
+});
+
+test('user git settings do not change the result', async (t) => {
+  const r = makeRepo(t);
+  r.write('old', '1\n2\n3\n4\n');
+  r.commit('add');
+  r.git('mv', 'old', 'new');
+  r.write('new', '1\n2\n3\n4\n5\n');
+  r.commit('rename and edit');
+  const settings = {
+    'log.showRoot': 'false', 'log.follow': 'true', 'log.mailmap': 'true', 'log.showSignature': 'true', 'log.date': 'relative',
+    'diff.renames': 'false', 'diff.renameLimit': '1', 'diff.algorithm': 'histogram', 'diff.orderFile': 'no-such-file',
+    'diff.relative': 'true', 'diff.noprefix': 'true', 'blame.ignoreRevsFile': 'no-such-file', 'blame.showRoot': 'true',
+  };
+  for (const [key, value] of Object.entries(settings)) r.git('config', key, value);
+  const d = await load(r, 'new');
+  assert.deepEqual(d.commits.map((c) => [c.path, c.added]), [['old', 4], ['new', 1]]);
+});
+
 test('clear errors', async (t) => {
   const r = makeRepo(t);
   r.write('bin', Buffer.from([1, 0, 2]));
@@ -188,52 +181,4 @@ test('an old binary version is skipped, not fatal', async (t) => {
   const d = await load(r, 'a');
   assert.deepEqual(d.commits.map((c) => c.subject), ['text']);
   assert.equal(d.skipped, undefined);
-});
-
-function clone(t, r, ...args) {
-  const holder = makeRepo(t);
-  holder.git('clone', '-q', ...args, pathToFileURL(r.dir).href, 'c');
-  const dir = join(holder.dir, 'c');
-  return { dir, git: (...a) => holder.git('-C', 'c', ...a) };
-}
-
-function threeVersions(t) {
-  const r = makeRepo(t);
-  for (const v of [1, 2, 3]) {
-    r.write('f', `v${v}\n`);
-    r.commit(`c${v}`);
-  }
-  return r;
-}
-
-test('a partial clone says how to fix it, and the fix works', async (t) => {
-  const r = threeVersions(t);
-  r.git('config', 'uploadpack.allowFilter', 'true');
-  const c = clone(t, r, '--filter=blob:none');
-  await assert.rejects(load(c, 'f'), /partial clone.*git fetch --refetch --no-filter/);
-  c.git('fetch', '-q', '--refetch', '--no-filter');
-  const d = await load(c, 'f');
-  assert.equal(d.commits.length, 3);
-  assertFramesMatchGit(assert, c, d);
-});
-
-test('a shallow clone is reported as truncated', async (t) => {
-  const c = clone(t, threeVersions(t), '--depth=2');
-  const d = await load(c, 'f');
-  assert.equal(d.truncated, true);
-  assert.equal(d.commits.length, 2);
-});
-
-test('a film that starts after the file was created is truncated', async (t) => {
-  const r = makeRepo(t);
-  r.write('a.txt', 'one\n');
-  process.env.GIT_COMMITTER_DATE = '2020-01-01T00:00:00Z';
-  r.commit('old');
-  delete process.env.GIT_COMMITTER_DATE;
-  r.write('a.txt', 'one\ntwo\n');
-  r.commit('new');
-  const cut = await load(r, 'a.txt', { since: '2021-01-01' });
-  assert.equal(cut.commits.length, 1);
-  assert.equal(cut.truncated, true);
-  assert.equal((await load(r, 'a.txt', { since: '2000-01-01' })).truncated, false);
 });

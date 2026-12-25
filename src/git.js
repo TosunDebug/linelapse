@@ -1,18 +1,34 @@
 import { execFile, spawn } from 'node:child_process';
 import { UserError } from './errors.js';
+import { childEnv, findExecutable } from './which.js';
 
-const BASE = ['--no-pager', '--literal-pathspecs', '-c', 'core.quotepath=off'];
+// The -c values pin user settings that would change what we read.
+const BASE = ['--no-pager', '--literal-pathspecs', '-c', 'core.quotepath=off', '-c', 'diff.algorithm=myers',
+  '-c', 'diff.relative=false', '-c', 'diff.renameLimit=7000',
+  // --follow builds its own diff options from the config, so -O on the command line would not reach it.
+  '-c', 'diff.orderFile=/dev/null'];
 // A partial clone must not reach the network behind the user's back (the protocol list covers git < 2.45).
-const env = () => ({ ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none', GIT_OPTIONAL_LOCKS: '0' });
-const notInstalled = (e) => (e.code === 'ENOENT' ? new UserError('git was not found on PATH') : null);
+const env = () => childEnv({ GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none', GIT_OPTIONAL_LOCKS: '0' });
+const missing = () => new UserError('git was not found on PATH');
 
-export function git(cwd, args) {
+let executable;
+function gitPath() {
+  executable ??= findExecutable('git');
+  if (!executable) throw missing();
+  return executable;
+}
+
+export function git(cwd, args, input) {
   return new Promise((resolve, reject) => {
-    execFile('git', [...BASE, ...args], { cwd, env: env(), maxBuffer: 256 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
+    const child = execFile(gitPath(), [...BASE, ...args], { cwd, env: env(), maxBuffer: 256 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       const reason = stderr.trim().split('\n')[0] || error.message.split('\n')[0];
-      reject(notInstalled(error) ?? Object.assign(new UserError(`git: ${reason}`), { gitStatus: error.code }));
+      reject(Object.assign(new UserError(`git: ${reason}`), { gitStatus: error.code }));
     });
+    if (input !== undefined) {
+      child.stdin.on('error', () => {});
+      child.stdin.end(input);
+    }
   });
 }
 
@@ -21,9 +37,9 @@ export function git(cwd, args) {
  * Yields, per name and in order: { type, data } (data is null when larger than `limit`) or null if missing.
  */
 export async function* readBlobs(cwd, names, limit) {
-  const child = spawn('git', [...BASE, 'cat-file', '--batch'], { cwd, env: env(), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = spawn(gitPath(), [...BASE, 'cat-file', '--batch'], { cwd, env: env(), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   let failure;
-  child.on('error', (e) => { failure = notInstalled(e) ?? e; });
+  child.on('error', (e) => { failure = e; });
   child.stdin.on('error', () => {});
   const chunks = child.stdout[Symbol.asyncIterator]();
   let buffer = Buffer.alloc(0);

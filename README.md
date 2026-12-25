@@ -107,7 +107,7 @@ Then ask, for example, "how did src/app.js evolve?" or "which lines here did an 
 - A moved line shows as removed and added again, and is credited to the commit that moved it.
 - A line rewritten beyond recognition starts a new life.
 - Binary files and versions over 2 MB are not shown.
-- Merge commits are left out, except a final merge needed to match the file at the end revision.
+- The film follows the main line (first parent). A merge shows what it changed there, and lines it brought in are credited to the side-branch commit that wrote them.
 - Very large rewrites are matched approximately.
 
 ## Thanks

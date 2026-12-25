@@ -7,9 +7,9 @@ import { detectOrigin, FOOTER_LINES } from './origin.js';
 import { languageFor } from './language.js';
 
 const MAX_BYTES = 2 * 1024 * 1024;
-const FORMAT = '%x00%x01%H%x00%an%x00%ae%x00%aI%x00%s%x00%b%x00';
+const FORMAT = '%x00%x01%H%x00%P%x00%an%x00%ae%x00%aI%x00%s%x00%b%x00';
 const LOG = ['log', '--no-show-signature', '--no-ext-diff', '--no-textconv', '--no-color', '--encoding=UTF-8',
-  '--topo-order', '--raw', '--numstat', '--no-abbrev', '-z', `--format=${FORMAT}`, '-M'];
+  '--root', '--first-parent', '--diff-merges=first-parent', '--raw', '--numstat', '--no-abbrev', '-z', `--format=${FORMAT}`, '-M'];
 
 /** Find the repository and the in-repo path, even for a file that no longer exists on disk. */
 async function locate(file, repoDir) {
@@ -28,14 +28,14 @@ async function locate(file, repoDir) {
   return { top: resolve(top), path: prefix + relative(dir, target).split(sep).join('/') };
 }
 
-function parseLog(output) {
+function parseLog(output, film = true) {
   const tokens = output.toString('utf8').split('\0');
   const commits = [];
   for (let i = 0; i < tokens.length; i++) {
     if (/^\x01[0-9a-f]{40,64}$/.test(tokens[i])) {
-      const [authorName, authorEmail, date, subject, body] = tokens.slice(i + 1, i + 6);
-      commits.push({ hash: tokens[i].slice(1), authorName, authorEmail, date, subject, body, path: null, blob: null, added: null, removed: null });
-      i += 5;
+      const [parents, authorName, authorEmail, date, subject, body] = tokens.slice(i + 1, i + 7);
+      commits.push({ hash: tokens[i].slice(1), parents: parents ? parents.split(' ') : [], authorName, authorEmail, date, subject, body, path: null, blob: null, added: null, removed: null });
+      i += 6;
       continue;
     }
     const commit = commits.at(-1);
@@ -53,17 +53,7 @@ function parseLog(output) {
       if (!stat[3]) i += 2;
     }
   }
-  return commits.filter((c) => c.path !== null).reverse();
-}
-
-/** git's default log hides merges, so a conflict resolution could leave the film short of the file at rev. */
-async function addFinalMerge(top, rev, commits) {
-  const last = commits.at(-1);
-  const atRev = await git(top, ['rev-parse', '--verify', '--quiet', `${rev}:${last.path}`]).then((o) => o.toString().trim(), () => null);
-  if (atRev === last.blob) return;
-  const output = await git(top, [...LOG, '--diff-merges=first-parent', '--max-count=1', rev, '--', last.path]);
-  const merge = parseLog(output)[0];
-  if (merge && merge.hash !== last.hash) commits.push({ ...merge, path: last.path, blob: atRev });
+  return film ? commits.filter((c) => c.path !== null).reverse() : commits;
 }
 
 async function readVersions(top, commits) {
@@ -93,11 +83,66 @@ async function collect(top, sha, path, since, max) {
   if (!commits.length) throw new UserError(`No git history for ${path}${since ? ` since ${since}` : ''}`);
   const overMax = commits.length > max;
   if (overMax) commits = commits.slice(-max);
-  if (!since) await addFinalMerge(top, sha, commits);
   const { kept, problem } = await readVersions(top, commits);
   if (problem) throw new UserError(`${path} ${problem}`);
-  return { commits, kept, overMax };
+  const tracked = trackLines(kept);
+  const sides = await creditMergedLines(top, kept, tracked);
+  return { commits, kept, overMax, ...tracked, sides };
 }
+
+/** For each line of a merge's version, the side-branch commit that wrote it (null: not from a side branch). */
+async function blameSide(top, merge) {
+  const output = await git(top, ['blame', '--porcelain', '--root', '--no-ignore-revs-file', '--no-textconv',
+    merge.hash, `^${merge.hash}^1`, '--', merge.path]);
+  const lines = [];
+  const files = new Map();
+  const outside = new Set([merge.hash]);
+  let hash;
+  for (const row of output.toString('utf8').split('\n')) {
+    const head = /^([0-9a-f]{40,64}) \d+ (\d+)/.exec(row);
+    if (head) {
+      hash = head[1];
+      lines[head[2] - 1] = hash;
+    } else if (row === 'boundary') outside.add(hash);
+    else if (row.startsWith('filename ')) {
+      const name = row.slice(9);
+      files.set(hash, name.startsWith('"') ? JSON.parse(name) : name);
+    }
+  }
+  return lines.map((h) => (outside.has(h) ? null : { hash: h, path: files.get(h) }));
+}
+
+/** Set line.src for lines that a merge brought in, and return the commits it points at. */
+async function creditMergedLines(top, versions, { lines, frames }) {
+  for (const line of lines) line.src = null;
+  const queue = versions.map((version, index) => ({ version, index }))
+    .filter(({ version, index }) => version.parents.length > 1 && frames[index].some((id) => lines[id].born === index));
+  const credits = [];
+  const worker = async () => {
+    for (let job; (job = queue.shift());) {
+      const writers = await blameSide(top, job.version);
+      frames[job.index].forEach((id, row) => {
+        if (lines[id].born === job.index && writers[row]) credits.push({ id, ...writers[row] });
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  if (!credits.length) return [];
+
+  const paths = new Map(credits.sort((a, b) => a.id - b.id).map((c) => [c.hash, c.path]));
+  const output = await git(top, ['log', '--no-walk=unsorted', '--stdin', '--no-show-signature', '--encoding=UTF-8', '-z', `--format=${FORMAT}`],
+    [...paths.keys()].join('\n'));
+  let commits = parseLog(output, false).map((c) => ({ ...c, path: paths.get(c.hash) }));
+  // In a shallow clone a parentless side commit is where history was cut, not who wrote the line.
+  if (await isShallow(top)) commits = commits.filter((c) => c.parents.length);
+  const byHash = new Map(commits.map((c) => [c.hash, c]));
+  const sources = [...paths.keys()].map((hash) => byHash.get(hash)).filter(Boolean);
+  const index = new Map(sources.map((c, i) => [c.hash, i]));
+  for (const { id, hash } of credits) lines[id].src = index.get(hash) ?? null;
+  return sources;
+}
+
+const isShallow = async (top) => (await git(top, ['rev-parse', '--is-shallow-repository'])).toString().trim() === 'true';
 
 /** git's own message ("lazy fetching disabled") does not say what to do. */
 async function explainPartialClone(top, error) {
@@ -133,7 +178,7 @@ function trackLines(versions) {
 }
 
 // Addresses never leave this process; trailer lines are signatures, not message.
-const scrub = (text) => text.replace(/[^\s<>()"',;:]+@[^\s<>()"',;:]+\.[a-z]{2,}/gi, '[email]');
+const scrub = (text) => text.replace(/[^\s<>()",;:@]+@[^\s<>()"',;:@]+\.[a-z]{2,}/gi, (m) => (m.startsWith("'") ? "'[email]" : '[email]'));
 const cleanBody = (body) => scrub(body.replace(FOOTER_LINES, '').replace(/^(?:[\w-]+-by:|Amp-Thread(?:-ID)?:).*(?:\n|$)/gim, '').trim()).slice(0, 2000);
 
 export async function buildHistory({ file, repo, rev = 'HEAD', since, max = 300, redactAuthors = false, warn = () => {} }) {
@@ -145,8 +190,9 @@ export async function buildHistory({ file, repo, rev = 'HEAD', since, max = 300,
       if (error.gitStatus === undefined) throw error;
       throw new UserError(rev === 'HEAD' ? 'This repository has no commits yet' : `Unknown revision: ${rev}`);
     });
-  const { commits, kept, overMax } = await collect(top, sha, path, since, max).catch((error) => explainPartialClone(top, error));
-  const shallow = (await git(top, ['rev-parse', '--is-shallow-repository'])).toString().trim() === 'true';
+  const { commits, kept, overMax, lines, frames, sides } = await collect(top, sha, path, since, max).catch((error) => explainPartialClone(top, error));
+  // A parentless first frame in a shallow clone is the cut, even though git shows the file as created there.
+  const cut = !kept[0].parents.length && await isShallow(top);
   if (kept.length < commits.length) warn(`skipped ${commits.length - kept.length} version(s) that were binary, unreadable or over 2 MB`);
 
   const authors = new Map();
@@ -155,7 +201,19 @@ export async function buildHistory({ file, repo, rev = 'HEAD', since, max = 300,
     if (!authors.has(name)) authors.set(name, `Author ${authors.size + 1}`);
     return authors.get(name);
   };
-  const { lines, frames } = trackLines(kept);
+  const publish = (c) => ({
+    hash: c.hash,
+    short: c.hash.slice(0, 7),
+    subject: scrub(c.subject),
+    body: cleanBody(c.body),
+    author: author(c.authorName),
+    date: c.date,
+    path: c.path,
+    origin: detectOrigin({ authorName: c.authorName, authorEmail: c.authorEmail, message: `${c.subject}\n\n${c.body}` }),
+    added: c.added ?? 0,
+    removed: c.removed ?? 0,
+    pr: Number(/\(#(\d+)\)\s*$|^Merge pull request #(\d+)/.exec(c.subject)?.slice(1).find(Boolean)) || null,
+  });
   const remote = await git(top, ['remote', 'get-url', 'origin']).then((o) => o.toString(), () => '');
   return {
     version: 1,
@@ -164,21 +222,10 @@ export async function buildHistory({ file, repo, rev = 'HEAD', since, max = 300,
     language: languageFor(path),
     generatedAt: new Date().toISOString(),
     // Anything but a created file in the first frame means older commits were left out (--since, --max, skipped versions).
-    truncated: overMax || shallow || !kept[0].created,
+    truncated: overMax || cut || !kept[0].created,
     remoteUrl: normalizeRemote(remote),
-    commits: kept.map((c) => ({
-      hash: c.hash,
-      short: c.hash.slice(0, 7),
-      subject: scrub(c.subject),
-      body: cleanBody(c.body),
-      author: author(c.authorName),
-      date: c.date,
-      path: c.path,
-      origin: detectOrigin({ authorName: c.authorName, authorEmail: c.authorEmail, message: `${c.subject}\n\n${c.body}` }),
-      added: c.added ?? 0,
-      removed: c.removed ?? 0,
-      pr: Number(/\(#(\d+)\)\s*$|^Merge pull request #(\d+)/.exec(c.subject)?.slice(1).find(Boolean)) || null,
-    })),
+    commits: kept.map(publish),
+    sources: sides.map(publish),
     lines,
     frames,
   };

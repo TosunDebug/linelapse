@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Keep the user's git config out of every test (inherited by the code under test too).
 const sandbox = mkdtempSync(join(tmpdir(), 'll-cfg-'));
@@ -42,4 +43,10 @@ export function assertFramesMatchGit(assert, repo, data) {
     const actual = data.frames[i].map((id) => data.lines[id].text).join('\n');
     assert.equal(actual, expected, `frame ${i} (${c.subject})`);
   });
+}
+
+export function clone(t, source, ...args) {
+  const holder = makeRepo(t);
+  holder.git('clone', '-q', ...args, pathToFileURL(source.dir).href, 'c');
+  return { dir: join(holder.dir, 'c'), git: (...a) => holder.git('-C', 'c', ...a) };
 }
