@@ -23,6 +23,7 @@ for (const [label, where, prefix] of [
   ['a "." PATH entry', '.', '.'],
   ['an empty PATH entry', '.', ''],
   ['a relative PATH entry', 'tools', 'tools'],
+  ['node_modules/.bin, which npx puts on PATH', 'node_modules/.bin', (dir) => join(dir, 'node_modules', '.bin')],
 ]) {
   test(`a git planted in ${label} is never run`, (t) => {
     const r = makeRepo(t);
@@ -31,7 +32,7 @@ for (const [label, where, prefix] of [
     plant(join(r.dir, where));
     // Shells may set this variable and so hide the hole: remove it.
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(path|NoDefaultCurrentDirectoryInExePath)$/i.test(k)));
-    env.PATH = prefix === null ? process.env.PATH : `${prefix}${delimiter}${process.env.PATH}`;
+    env.PATH = prefix === null ? process.env.PATH : `${typeof prefix === 'function' ? prefix(r.dir) : prefix}${delimiter}${process.env.PATH}`;
     const out = spawnSync(process.execPath, [bin, 'a', '--json'], { cwd: r.dir, env, encoding: 'utf8' });
     assert.equal(out.status, 0, out.stderr);
     assert.equal(JSON.parse(out.stdout).commits.length, 1);

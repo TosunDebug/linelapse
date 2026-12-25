@@ -8,7 +8,8 @@ const absolute = (dir) => (windows ? /^([a-z]:[\\/]|\\\\)/i.test(dir) : dir.star
 
 const directories = () => (process.env.PATH ?? '').split(delimiter)
   .map((dir) => (windows ? dir.replace(/"/g, '') : dir))
-  .filter(absolute);
+  // npx puts the current project's node_modules/.bin on PATH; that folder belongs to the repository too.
+  .filter((dir) => absolute(dir) && !/[\\/]node_modules[\\/]\.bin[\\/]*$/i.test(dir));
 
 /** Full path of a program found in an absolute PATH entry, or null. */
 export function findExecutable(name) {
