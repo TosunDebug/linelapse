@@ -15,6 +15,8 @@ npx github:TosunDebug/linelapse dosya/yolu
 
 Node 20 veya üstü ile PATH'te `git` gerekir. Deponun içinde çalıştırın ya da `--repo <klasör>` verin.
 
+> **Windows'ta güvenmediğiniz depolar:** `npx` komutunu bu depoların içinde çalıştırmayın. npm komutları `cmd.exe` ile başlatır, o da önce bulunulan klasöre bakar. Depoya konmuş bir `node.cmd` veya `linelapse.cmd`, linelapse'ten önce çalışır. Komutu başka bir klasörden verin: `npx github:TosunDebug/linelapse dosya/yolu --repo <klasör>`.
+
 [Canlı demo](https://tosundebug.github.io/linelapse/)
 
 ## Ekranda ne var

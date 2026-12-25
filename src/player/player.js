@@ -395,9 +395,9 @@ function select(id) {
     const all = chain(id), end = lines[all[all.length - 1]].died;
     const x = el('button', 'x', 'Close');
     x.type = 'button'; x.onclick = () => { select(null); view.focus(); };
-    bio.append(x, el('h2', '', all.length === 1 ? (unknown(lines[id].born) ? 'Not edited in this film' : 'Written once, never edited') : `Edited ${all.length - 1} time${all.length > 2 ? 's' : ''}`));
+    bio.append(x, el('h2', '', all.length === 1 ? (unknown(writerOf(id)) ? 'Not edited in this film' : 'Written once, never edited') : `Edited ${all.length - 1} time${all.length > 2 ? 's' : ''}`));
     const ol = el('ol');
-    for (const v of all) ol.append(entry(lines[v].born, writerOf(v), lines[v].text, all.indexOf(v) ? 'changed by' : unknown(lines[v].born) ? null : 'written by'));
+    for (const v of all) ol.append(entry(lines[v].born, writerOf(v), lines[v].text, all.indexOf(v) ? 'changed by' : unknown(writerOf(v)) ? null : 'written by'));
     if (end != null) ol.append(entry(end, end, null, 'removed by'));
     bio.append(ol);
   }

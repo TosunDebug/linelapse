@@ -15,6 +15,8 @@ npx github:TosunDebug/linelapse path/to/file
 
 Requires Node 20 or newer and `git` on your PATH. Run it inside the repository, or pass `--repo <dir>`.
 
+> **Repositories you do not trust, on Windows:** do not run `npx` inside them. npm starts commands through `cmd.exe`, which looks in the current folder first, so a `node.cmd` or `linelapse.cmd` planted in the repository would run before linelapse does. Run it from another folder: `npx github:TosunDebug/linelapse path/to/file --repo <dir>`.
+
 [Live demo](https://tosundebug.github.io/linelapse/)
 
 ## What you see
