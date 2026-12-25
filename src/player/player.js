@@ -4,6 +4,12 @@ const D = window.__LINELAPSE__;
 const $ = id => document.getElementById(id);
 const { commits, lines, frames } = D;
 const LAST = frames.length - 1;
+// A line that came in through a merge was written by a commit that is not a frame of the film.
+// Writers are the film's commits followed by those side commits.
+const writers = commits.concat(D.sources || []);
+const writerOf = id => lines[id].src == null ? lines[id].born : commits.length + lines[id].src;
+const arrived = commits.map((_, i) => i);
+for (const l of lines) if (l.src != null) arrived[commits.length + l.src] ??= l.born;
 const ROW = 22;
 const SPEEDS = [0.5, 1, 2, 4, 8];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -22,7 +28,7 @@ let p = 0;              // position in commits; the fraction is progress of the 
 let playing = false, clock = 0, speed = 1;
 let glide = null;       // one-step animation started by the user
 let follow = true, selected = null, shown = -1;
-let mode = commits.some(c => c.origin.kind === 'agent') ? 'origin' : 'author';
+let mode = writers.some(c => c.origin.kind === 'agent') ? 'origin' : 'author';
 
 // ---------- colors ----------
 const PALETTE = {
@@ -32,7 +38,7 @@ const PALETTE = {
     authors: ['#6ba4cc', '#f09a55', '#74c59a', '#c691d0', '#d9b544', '#ec8199', '#4fc0cc'], other: '#93a6b3', age: [[58, 82, 98], [214, 234, 246]] },
 };
 const byAuthor = new Map();
-for (const c of commits) byAuthor.set(c.author, (byAuthor.get(c.author) || 0) + 1);
+for (const c of writers) byAuthor.set(c.author, (byAuthor.get(c.author) || 0) + 1);
 const ranked = [...byAuthor].sort((a, b) => b[1] - a[1]).map(a => a[0]);
 const theme = () => document.documentElement.dataset.theme;
 
@@ -42,17 +48,17 @@ const unknown = ci => D.truncated && ci === 0;
 const EARLIER = 'Older than this film';
 function groupOf(ci) {
   if (unknown(ci)) return EARLIER;
-  const c = commits[ci];
+  const c = writers[ci];
   if (mode === 'origin') return c.origin.kind === 'agent' ? c.origin.name : 'No agent trace';
   if (mode === 'author') return ranked.indexOf(c.author) < PALETTE.light.authors.length ? c.author : 'Others';
   return null;
 }
 function colorOf(ci) {
-  const P = PALETTE[theme()], c = commits[ci];
+  const P = PALETTE[theme()], c = writers[ci];
   if (unknown(ci) && mode !== 'age') return P.other;
   if (mode === 'origin') return P[c.origin.kind === 'agent' ? 'agent' : 'base'][ci % 3];
   if (mode === 'author') return tone(authorColor(c.author), [0, 0.14, -0.14][ci % 3]);
-  const t = LAST ? ci / LAST : 1;
+  const t = LAST ? arrived[ci] / LAST : 1;
   return `rgb(${P.age[0].map((v, i) => Math.round(v + (P.age[1][i] - v) * t)).join(',')})`;
 }
 
@@ -181,7 +187,7 @@ function draw() {
     seen.add(id);
     q.r.style.transform = `translateY(${y.toFixed(2)}px)`;
     q.r.style.opacity = alpha;
-    q.r.style.setProperty('--who', colorOf(lines[id].born));
+    q.r.style.setProperty('--who', colorOf(writerOf(id)));
     q.r.classList.toggle('dying', dying);
     q.r.classList.toggle('sel', id === selected);
     q.num.textContent = n + 1;
@@ -250,13 +256,13 @@ function legend(ci) {
   if (mode === 'age') { add('oldest commit', colorOf(0)); if (LAST) add('newest commit', colorOf(LAST)); return; }
   const sum = new Map();
   for (const id of ids) {
-    const g = groupOf(lines[id].born), s = sum.get(g) || { n: 0, ci: lines[id].born };
+    const w = writerOf(id), g = groupOf(w), s = sum.get(g) || { n: 0, ci: w };
     s.n++; sum.set(g, s);
   }
   const list = [...sum].sort((a, b) => b[1].n - a[1].n);
   for (const [g, s] of list.slice(0, 5)) {
     const pc = s.n / ids.length * 100;
-    const flat = g === EARLIER ? PALETTE[theme()].other : mode === 'origin' ? PALETTE[theme()][commits[s.ci].origin.kind === 'agent' ? 'agent' : 'base'][0] : authorColor(commits[s.ci].author);
+    const flat = g === EARLIER ? PALETTE[theme()].other : mode === 'origin' ? PALETTE[theme()][writers[s.ci].origin.kind === 'agent' ? 'agent' : 'base'][0] : authorColor(writers[s.ci].author);
     add(g, flat, pc < 1 ? '<1%' : Math.round(pc) + '%');
   }
   if (list.length > 5) add(`and ${list.length - 5} more`, 'transparent');
@@ -279,7 +285,7 @@ function size() {
 function drawWeave() {
   const g = weave.getContext('2d');
   g.clearRect(0, 0, W, H);
-  const colors = commits.map((_, i) => colorOf(i));
+  const colors = writers.map((_, i) => colorOf(i));
   if (!LAST) {
     g.fillStyle = colors[0]; g.fillRect(0, 0, W, Y(frames[0].length));
     return;
@@ -297,20 +303,21 @@ function drawWeave() {
       g.fill();
     };
     for (let n = 0; n < A.length;) {
-      const born = lines[A[n]].born, m = at.get(A[n]);
+      const by = writerOf(A[n]), m = at.get(A[n]);
       let e = n + 1;
-      while (e < A.length && lines[A[e]].born === born && at.get(A[e]) === (m === undefined ? undefined : m + e - n)) e++;
-      if (m !== undefined) band(n, e, m, m + e - n, colors[born]);
-      else band(n, e, ...(q => [q, q])(anchor(A, n, at)), colors[born]);
+      while (e < A.length && writerOf(A[e]) === by && at.get(A[e]) === (m === undefined ? undefined : m + e - n)) e++;
+      if (m !== undefined) band(n, e, m, m + e - n, colors[by]);
+      else band(n, e, ...(q => [q, q])(anchor(A, n, at)), colors[by]);
       n = e;
     }
     const old = rowsOf(f);
     for (let n = 0; n < B.length;) {
       if (old.has(B[n])) { n++; continue; }
       let e = n + 1;
-      while (e < B.length && !old.has(B[e])) e++;
+      const by = writerOf(B[n]);
+      while (e < B.length && !old.has(B[e]) && writerOf(B[e]) === by) e++;
       const q = anchor(B, n, old);
-      band(q, q, n, e, colors[f + 1]);
+      band(q, q, n, e, colors[by]);
       n = e;
     }
     grain(g, f, at);
@@ -340,8 +347,10 @@ function drawOver() {
   const g = over.getContext('2d'), css = getComputedStyle(document.documentElement);
   const ink = css.getPropertyValue('--ink'), x = clamp(X(p), 1, W - 1);
   g.clearRect(0, 0, W, H);
-  g.globalAlpha = 0.72; g.fillStyle = css.getPropertyValue('--cloth');
-  g.fillRect(x, 0, W - x, H);
+  if (LAST) {
+    g.globalAlpha = 0.72; g.fillStyle = css.getPropertyValue('--cloth');
+    g.fillRect(x, 0, W - x, H);
+  }
   g.globalAlpha = 1;
   if (selected != null) thread(g, ink);
   g.fillStyle = ink;
@@ -388,18 +397,19 @@ function select(id) {
     x.type = 'button'; x.onclick = () => { select(null); view.focus(); };
     bio.append(x, el('h2', '', all.length === 1 ? (unknown(lines[id].born) ? 'Not edited in this film' : 'Written once, never edited') : `Edited ${all.length - 1} time${all.length > 2 ? 's' : ''}`));
     const ol = el('ol');
-    for (const v of all) ol.append(entry(lines[v].born, lines[v].text, all.indexOf(v) ? 'changed by' : unknown(lines[v].born) ? null : 'written by'));
-    if (end != null) ol.append(entry(end, null, 'removed by'));
+    for (const v of all) ol.append(entry(lines[v].born, writerOf(v), lines[v].text, all.indexOf(v) ? 'changed by' : unknown(lines[v].born) ? null : 'written by'));
+    if (end != null) ol.append(entry(end, end, null, 'removed by'));
     bio.append(ol);
   }
   if (wasOpen === bio.hidden) { aim(); size(); drawWeave(); }
   draw();
 }
-function entry(ci, text, verb) {
-  const c = commits[ci], li = el('li'), b = el('button');
-  li.style.setProperty('--who', colorOf(ci));
+function entry(ci, by, text, verb) {
+  const c = writers[by], li = el('li'), b = el('button');
+  li.style.setProperty('--who', colorOf(by));
   b.type = 'button';
   b.append(el('span', 's', c.subject), el('span', 'm', verb === null ? `already there before ${dateOf(c)}` : `${verb} ${c.author}${c.origin.kind === 'agent' ? ' with ' + c.origin.name : ''}, ${dateOf(c)}`));
+  if (by !== ci) b.append(el('span', 'm', `arrived with ${commits[ci].short}, ${commits[ci].subject}`));
   b.onclick = () => { pause(); jump(ci); };
   li.append(b);
   if (text != null) li.append(el('pre', '', text.trim() || '(blank line)'));
@@ -478,6 +488,23 @@ function setTheme(t) {
   $('theme').textContent = t === 'dark' ? 'Light' : 'Dark';
 }
 $('theme').onclick = () => { setTheme(theme() === 'dark' ? 'light' : 'dark'); recolor(); };
+// Rows come and go while scrolling, so the code view itself takes the keys and moves the selection.
+view.addEventListener('keydown', e => {
+  const ids = frames[Math.round(p)], up = e.key === 'ArrowUp', now = ids.indexOf(selected);
+  if (e.ctrlKey || e.metaKey || e.altKey || !ids.length) return;
+  let to;
+  if (e.key === 'Enter' && now < 0) {
+    const top = Math.ceil(view.scrollTop / ROW), end = top + Math.floor(view.clientHeight / ROW);
+    to = ids.findIndex((id, i) => i >= top && i < end && lines[id].born === Math.round(p));
+    if (to < 0) to = Math.min(top, ids.length - 1);
+  } else if ((up || e.key === 'ArrowDown') && now >= 0) to = clamp(now + (up ? -1 : 1), 0, ids.length - 1);
+  else return;
+  e.preventDefault();
+  if (playing) pause();
+  select(ids[to]);
+  const y = to * ROW;
+  if (y < view.scrollTop || y + ROW * 2 > view.scrollTop + view.clientHeight) { setFollow(false); view.scrollTop = y - view.clientHeight / 2; }
+});
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const onButton = e.target.closest('button,a'), onInput = e.target.matches('input');

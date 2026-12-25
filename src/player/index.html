@@ -20,11 +20,11 @@
 </header>
 
 <main class="stage">
-  <div id="view" class="view" tabindex="0" role="region" aria-label="File contents">
+  <div id="view" class="view" tabindex="0" role="region" aria-label="File contents. Press Enter for the history of a line, then the up and down arrows to move between lines.">
     <div id="sheet" class="sheet"></div>
   </div>
   <button id="follow" class="follow" type="button" hidden>Follow the changes</button>
-  <aside id="bio" class="bio" aria-label="Line history" hidden></aside>
+  <aside id="bio" class="bio" aria-label="Line history" aria-live="polite" hidden></aside>
 </main>
 
 <section class="caption" aria-label="Current commit">

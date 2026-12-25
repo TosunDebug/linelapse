@@ -35,6 +35,8 @@ Sayfa adresine `#<commit hash>` (en az 4 karakter) eklerseniz sayfa o commit'te 
 | Boşluk | Oynat veya duraklat (odak bir düğmede, bağlantıda ya da renk seçeneğinde değilken) |
 | Sol / Sağ | Önceki / sonraki commit |
 | Home / End | İlk / son commit |
+| Enter | Kod alanı odaktayken bir satırın geçmişini aç |
+| Yukarı / Aşağı | Satır açıkken üstteki veya alttaki satıra geç |
 | Esc | Satır geçmişini kapat |
 
 ## Seçenekler

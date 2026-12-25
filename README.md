@@ -35,6 +35,8 @@ Add `#<commit hash>` (at least 4 characters) to the page address to open at that
 | Space | Play or pause (not while a button, link or color option has focus) |
 | Left / Right | Previous / next commit |
 | Home / End | First / last commit |
+| Enter | With the code focused: open the history of a line |
+| Up / Down | With a line open: move to the line above or below |
 | Esc | Close the line history |
 
 ## Options
