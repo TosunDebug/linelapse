@@ -45,6 +45,7 @@ function parseLog(output) {
       const [, , , blob, status] = token.split(' ');
       if (/^[RC]/.test(status)) i++;
       commit.path = tokens[++i];
+      commit.created = status === 'A';
       commit.blob = status === 'D' ? null : blob;
     } else if (stat) {
       commit.added = Number(stat[1]) || 0;
@@ -162,7 +163,8 @@ export async function buildHistory({ file, repo, rev = 'HEAD', since, max = 300,
     repo: repoName(remote) ?? basename(top),
     language: languageFor(path),
     generatedAt: new Date().toISOString(),
-    truncated: overMax || shallow,
+    // Anything but a created file in the first frame means older commits were left out (--since, --max, skipped versions).
+    truncated: overMax || shallow || !kept[0].created,
     remoteUrl: normalizeRemote(remote),
     commits: kept.map((c) => ({
       hash: c.hash,

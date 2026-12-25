@@ -1,0 +1,10 @@
+{
+  "name": "linelapse",
+  "version": "0.1.0",
+  "description": "Replay a file's git history and see which lines came from agent-signed commits.",
+  "author": { "name": "TosunDebug" },
+  "homepage": "https://github.com/TosunDebug/linelapse",
+  "repository": "https://github.com/TosunDebug/linelapse",
+  "license": "MIT",
+  "keywords": ["git", "history", "blame"]
+}

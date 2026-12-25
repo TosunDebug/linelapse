@@ -1,0 +1,12 @@
+{
+  "name": "tosundebug",
+  "description": "Plugins by TosunDebug",
+  "owner": { "name": "TosunDebug" },
+  "plugins": [
+    {
+      "name": "linelapse",
+      "source": "./",
+      "description": "Replay a file's git history and see which lines came from agent-signed commits."
+    }
+  ]
+}

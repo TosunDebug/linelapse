@@ -223,3 +223,17 @@ test('a shallow clone is reported as truncated', async (t) => {
   assert.equal(d.truncated, true);
   assert.equal(d.commits.length, 2);
 });
+
+test('a film that starts after the file was created is truncated', async (t) => {
+  const r = makeRepo(t);
+  r.write('a.txt', 'one\n');
+  process.env.GIT_COMMITTER_DATE = '2020-01-01T00:00:00Z';
+  r.commit('old');
+  delete process.env.GIT_COMMITTER_DATE;
+  r.write('a.txt', 'one\ntwo\n');
+  r.commit('new');
+  const cut = await load(r, 'a.txt', { since: '2021-01-01' });
+  assert.equal(cut.commits.length, 1);
+  assert.equal(cut.truncated, true);
+  assert.equal((await load(r, 'a.txt', { since: '2000-01-01' })).truncated, false);
+});
