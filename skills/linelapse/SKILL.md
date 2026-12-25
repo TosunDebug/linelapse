@@ -29,7 +29,7 @@ node "${CLAUDE_PLUGIN_ROOT}/bin/linelapse.js" path/to/file --json | node -e '
 const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const now = d.frames.at(-1), agent = {}, author = {};
 for (const id of now) {
-  const born = d.lines[id].born, c = d.commits[born], older = d.truncated && born === 0 && "older than the range";
+  const { born, src } = d.lines[id], c = src == null ? d.commits[born] : d.sources[src], older = d.truncated && born === 0 && "older than the range";
   const a = older || c.origin.name || "no agent trace", w = older || c.author;
   agent[a] = (agent[a] || 0) + 1;
   author[w] = (author[w] || 0) + 1;
@@ -39,7 +39,7 @@ for (const c of d.commits.slice(-10)) console.log(c.short, c.date.slice(0, 10), 
 '
 ```
 
-Change the filter to fit the question. `frames[i]` lists line ids at commit `i`; `lines[id]` has `text`, `born`, `died` (commit indexes) and `from` (the line it was edited from).
+Change the filter to fit the question. `frames[i]` lists line ids at commit `i`; `lines[id]` has `text`, `born`, `died` (commit indexes) `from` (the line it was edited from) and `src` (index into `sources` when a merge brought the line in from another commit).
 
 Report limits with the answer:
 
