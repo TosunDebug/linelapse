@@ -7,9 +7,9 @@ Replay the git history of a whole repository in your browser as a film, then ope
 
 English | [Türkçe](README.tr.md)
 
-![linelapse replaying the history of a Python file](docs/demo.gif)
+![linelapse replaying the history of a repository: blocks are files, orange lines came from agent-signed commits](docs/demo.webp)
 
-[Live demo](https://tosundebug.github.io/linelapse/)
+Live demo: [a whole repository](https://tosundebug.github.io/linelapse/) or [one file](https://tosundebug.github.io/linelapse/file.html)
 
 Run it inside a repository:
 
@@ -155,4 +155,4 @@ The idea of replaying a file's history comes from [pomber/git-history](https://g
 
 ## License
 
-[MIT](LICENSE). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md). The demo shows the history of a file from [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python), MIT ([license text](docs/DEMO_SOURCE_LICENSE)).
+[MIT](LICENSE). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md). The demos show the history of [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python), MIT ([license text](docs/DEMO_SOURCE_LICENSE)).

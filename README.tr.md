@@ -7,9 +7,9 @@ Bütün bir deponun git geçmişini tarayıcıda film gibi oynatır; sonra isted
 
 [English](README.md) | Türkçe
 
-![linelapse bir Python dosyasının geçmişini oynatıyor](docs/demo.gif)
+![linelapse bir deponun geçmişini oynatıyor: bloklar dosya, turuncu satırlar ajan imzalı commit'lerden](docs/demo.webp)
 
-[Canlı demo](https://tosundebug.github.io/linelapse/)
+Canlı demo: [bütün depo](https://tosundebug.github.io/linelapse/) veya [tek dosya](https://tosundebug.github.io/linelapse/file.html)
 
 Bir deponun içinde çalıştırın:
 
@@ -157,4 +157,4 @@ Bir dosyanın geçmişini oynatma fikri [pomber/git-history](https://github.com/
 
 ## Lisans
 
-[MIT](LICENSE). Üçüncü taraf bileşenler [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında. Demo, [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python) deposundaki bir dosyanın geçmişini gösterir, MIT ([lisans metni](docs/DEMO_SOURCE_LICENSE)).
+[MIT](LICENSE). Üçüncü taraf bileşenler [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında. Demolar, [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python) deposunun geçmişini gösterir, MIT ([lisans metni](docs/DEMO_SOURCE_LICENSE)).
