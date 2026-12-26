@@ -107,6 +107,7 @@ async function run(argv) {
   if (positionals.length !== 1) throw new UserError('Expected exactly one file (see --help)', 2);
   if (values.json && values.html !== undefined) throw new UserError('Use either --json or --html', 2);
   const port = values.port === undefined ? 0 : integer('port', values.port, 0, 65535);
+  const slow = process.stderr.isTTY ? setTimeout(() => process.stderr.write('Reading history...\n'), 1000) : undefined;
   const data = await buildHistory({
     file: positionals[0],
     repo: values.repo,
@@ -115,7 +116,7 @@ async function run(argv) {
     max: values.max === undefined ? undefined : integer('max', values.max, 1, 100000),
     redactAuthors: values['redact-authors'],
     warn: (message) => process.stderr.write(`linelapse: ${message}\n`),
-  });
+  }).finally(() => clearTimeout(slow));
   if (values.json) return process.stdout.write(`${JSON.stringify(data)}\n`);
   const html = renderHtml(data);
   if (values.html === undefined) return serve(html, port, !values['no-open']);

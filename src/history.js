@@ -1,4 +1,5 @@
 import { existsSync, statSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { UserError } from './errors.js';
 import { git, readBlobs, normalizeRemote, repoName } from './git.js';
@@ -7,6 +8,8 @@ import { detectOrigin, FOOTER_LINES } from './origin.js';
 import { languageFor } from './language.js';
 
 const MAX_BYTES = 2 * 1024 * 1024;
+// One blame per merge, and starting git costs more than the blame itself, so run one per CPU (4 to 16).
+const BLAMES = Math.min(16, Math.max(4, availableParallelism()));
 const FORMAT = '%x00%x01%H%x00%P%x00%an%x00%ae%x00%aI%x00%s%x00%b%x00';
 const LOG = ['log', '--no-show-signature', '--no-ext-diff', '--no-textconv', '--no-color', '--encoding=UTF-8',
   '--root', '--first-parent', '--diff-merges=first-parent', '--raw', '--numstat', '--no-abbrev', '-z', `--format=${FORMAT}`, '-M'];
@@ -126,7 +129,7 @@ async function creditMergedLines(top, versions, { lines, frames }) {
       });
     }
   };
-  await Promise.all(Array.from({ length: 4 }, worker));
+  await Promise.all(Array.from({ length: BLAMES }, worker));
   if (!credits.length) return [];
 
   const paths = new Map(credits.sort((a, b) => a.id - b.id).map((c) => [c.hash, c.path]));
