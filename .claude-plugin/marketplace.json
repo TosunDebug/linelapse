@@ -6,7 +6,7 @@
     {
       "name": "linelapse",
       "source": "./",
-      "description": "Replay a file's git history and see which lines came from agent-signed commits."
+      "description": "Replay the git history of a repository or a file, and see which lines came from agent-signed commits."
     }
   ]
 }

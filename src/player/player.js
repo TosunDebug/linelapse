@@ -1,6 +1,7 @@
 (() => {
 'use strict';
 const D = window.__LINELAPSE__;
+const { clamp, span, el, PALETTE, theme, EARLIER, rank, dateOf, byline } = common;
 const $ = id => document.getElementById(id);
 const { commits, lines, frames } = D;
 const LAST = frames.length - 1;
@@ -13,15 +14,7 @@ for (const l of lines) if (l.src != null) arrived[commits.length + l.src] ??= l.
 const ROW = 22;
 const SPEEDS = [0.5, 1, 2, 4, 8];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-const span = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
-const el = (tag, cls, text) => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text != null) n.textContent = text;
-  return n;
-};
 
 const view = $('view'), sheet = $('sheet'), scrub = $('scrub');
 let p = 0;              // position in commits; the fraction is progress of the move to the next one
@@ -31,21 +24,11 @@ let follow = true, selected = null, shown = -1;
 let mode = writers.some(c => c.origin.kind === 'agent') ? 'origin' : 'author';
 
 // ---------- colors ----------
-const PALETTE = {
-  light: { agent: ['#d83c14', '#ea5a33', '#bd2f0b'], base: ['#2f6690', '#457ba4', '#24557b'],
-    authors: ['#2f6690', '#c4560f', '#2f7d57', '#8a4a92', '#a07a00', '#b13a56', '#0a7f8c'], other: '#7b8a94', age: [[168, 190, 203], [19, 45, 66]] },
-  dark: { agent: ['#ff7f55', '#ff9a78', '#ee673a'], base: ['#6ba4cc', '#86b7da', '#5590b9'],
-    authors: ['#6ba4cc', '#f09a55', '#74c59a', '#c691d0', '#d9b544', '#ec8199', '#4fc0cc'], other: '#93a6b3', age: [[58, 82, 98], [214, 234, 246]] },
-};
-const byAuthor = new Map();
-for (const c of writers) byAuthor.set(c.author, (byAuthor.get(c.author) || 0) + 1);
-const ranked = [...byAuthor].sort((a, b) => b[1] - a[1]).map(a => a[0]);
-const theme = () => document.documentElement.dataset.theme;
+const ranked = rank(writers);
 
 const authorColor = name => PALETTE[theme()].authors[ranked.indexOf(name)] || PALETTE[theme()].other;
 // When older commits were left out, the first frame holds lines nobody can be named for.
 const unknown = ci => D.truncated && ci === 0;
-const EARLIER = 'Older than this film';
 function groupOf(ci) {
   if (unknown(ci)) return EARLIER;
   const c = writers[ci];
@@ -219,30 +202,15 @@ function draw() {
 }
 
 // ---------- caption and legend ----------
-const dateOf = c => new Date(c.date).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
 function tell(ci) {
   const c = commits[ci], meta = $('meta');
   $('subject').textContent = c.subject || '(no message)';
   $('subject').title = c.body || c.subject;
-  meta.textContent = '';
-  if (c.origin.kind === 'agent') {
-    const by = el('span', 'by', `with ${c.origin.name}`);
-    by.title = `Found in: ${c.origin.evidence}`;
-    meta.append(el('strong', '', c.author), ' ', by);
-  } else meta.append(el('strong', '', c.author));
-  meta.append(`, ${dateOf(c)}, +${c.added} −${c.removed}, `);
-  meta.append(link(c.short, D.remoteUrl && `${D.remoteUrl}/commit/${c.hash}`));
-  if (c.pr && D.remoteUrl && /^https:\/\/github\.com\//.test(D.remoteUrl)) meta.append(', ', link(`#${c.pr}`, `${D.remoteUrl}/pull/${c.pr}`));
+  byline(meta, c, D.remoteUrl);
   if (c.path !== D.file) meta.append(`, then named ${c.path}`);
   scrub.setAttribute('aria-valuetext', `${ci + 1} of ${LAST + 1}: ${c.subject}`);
   $('count').textContent = `commit ${ci + 1} of ${LAST + 1}, ${frames[ci].length} lines`;
   legend(ci);
-}
-function link(text, href) {
-  if (!href || !/^https:\/\//.test(href)) return document.createTextNode(text);
-  const a = el('a', '', text);
-  a.href = href; a.target = '_blank'; a.rel = 'noreferrer';
-  return a;
 }
 function legend(ci) {
   const box = $('legend'), ids = frames[ci];
@@ -525,6 +493,7 @@ const h1 = $('file'), cut = D.file.lastIndexOf('/') + 1;
 h1.append(el('span', '', D.file.slice(0, cut)), D.file.slice(cut));
 h1.title = `${D.repo}: ${D.file}`;
 document.title = `${D.file} · linelapse`;
+if (D.map) { $('back').hidden = false; $('back').onclick = e => { if (history.length > 1) { e.preventDefault(); history.back(); } }; }
 $('note').textContent = D.truncated ? `${D.repo}, last ${LAST + 1} commits only` : D.repo;
 setTheme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 // Long histories start faster, so a first viewing stays near a minute.

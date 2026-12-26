@@ -10,9 +10,28 @@ import { languageFor } from './language.js';
 const MAX_BYTES = 2 * 1024 * 1024;
 // One blame per merge, and starting git costs more than the blame itself, so run one per CPU (4 to 16).
 const BLAMES = Math.min(16, Math.max(4, availableParallelism()));
-const FORMAT = '%x00%x01%H%x00%P%x00%an%x00%ae%x00%aI%x00%s%x00%b%x00';
+export const FORMAT = '%x00%x01%H%x00%P%x00%an%x00%ae%x00%aI%x00%s%x00%b%x00';
 const LOG = ['log', '--no-show-signature', '--no-ext-diff', '--no-textconv', '--no-color', '--encoding=UTF-8',
   '--root', '--first-parent', '--diff-merges=first-parent', '--raw', '--numstat', '--no-abbrev', '-z', `--format=${FORMAT}`, '-M'];
+
+export async function resolveCommit(top, rev) {
+  return git(top, ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`]).then(
+    (o) => o.toString().trim(),
+    (error) => {
+      if (error.gitStatus === undefined) throw error;
+      throw new UserError(rev === 'HEAD' ? 'This repository has no commits yet' : `Unknown revision: ${rev}`);
+    });
+}
+
+export async function topLevel(dir) {
+  try {
+    const [top, prefix = ''] = (await git(dir, ['rev-parse', '--show-toplevel', '--show-prefix'])).toString().split('\n');
+    return { top: resolve(top), prefix };
+  } catch (error) {
+    if (error.gitStatus === undefined) throw error;
+    throw new UserError(`Not inside a git work tree: ${dir}`);
+  }
+}
 
 /** Find the repository and the in-repo path, even for a file that no longer exists on disk. */
 async function locate(file, repoDir) {
@@ -21,14 +40,8 @@ async function locate(file, repoDir) {
   if (existsSync(target) && statSync(target).isDirectory()) throw new UserError(`${file} is a directory, not a file`);
   let dir = dirname(target);
   while (!existsSync(dir) && dir !== dirname(dir)) dir = dirname(dir);
-  let top, prefix;
-  try {
-    [top, prefix = ''] = (await git(dir, ['rev-parse', '--show-toplevel', '--show-prefix'])).toString().split('\n');
-  } catch (error) {
-    if (error.gitStatus === undefined) throw error;
-    throw new UserError(`Not inside a git work tree: ${dir}`);
-  }
-  return { top: resolve(top), path: prefix + relative(dir, target).split(sep).join('/') };
+  const { top, prefix } = await topLevel(dir);
+  return { top, path: prefix + relative(dir, target).split(sep).join('/') };
 }
 
 function parseLog(output, film = true) {
@@ -145,10 +158,10 @@ async function creditMergedLines(top, versions, { lines, frames }) {
   return sources;
 }
 
-const isShallow = async (top) => (await git(top, ['rev-parse', '--is-shallow-repository'])).toString().trim() === 'true';
+export const isShallow = async (top) => (await git(top, ['rev-parse', '--is-shallow-repository'])).toString().trim() === 'true';
 
 /** git's own message ("lazy fetching disabled") does not say what to do. */
-async function explainPartialClone(top, error) {
+export async function explainPartialClone(top, error) {
   if (error.gitStatus === undefined && !/not a readable file/.test(error.message)) throw error;
   const partial = await git(top, ['config', '--get-regexp', '^remote\\..*\\.promisor$']).then(() => true, () => false);
   if (!partial) throw error;
@@ -184,27 +197,15 @@ function trackLines(versions) {
 const scrub = (text) => text.replace(/[^\s<>()",;:@]+@[^\s<>()"',;:@]+\.[a-z]{2,}/gi, (m) => (m.startsWith("'") ? "'[email]" : '[email]'));
 const cleanBody = (body) => scrub(body.replace(FOOTER_LINES, '').replace(/^(?:[\w-]+-by:|Amp-Thread(?:-ID)?:).*(?:\n|$)/gim, '').trim()).slice(0, 2000);
 
-export async function buildHistory({ file, repo, rev = 'HEAD', since, max = 300, redactAuthors = false, warn = () => {} }) {
-  if (rev.startsWith('-')) throw new UserError(`Invalid revision: ${rev}`, 2);
-  const { top, path } = await locate(file, repo);
-  const sha = await git(top, ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`]).then(
-    (o) => o.toString().trim(),
-    (error) => {
-      if (error.gitStatus === undefined) throw error;
-      throw new UserError(rev === 'HEAD' ? 'This repository has no commits yet' : `Unknown revision: ${rev}`);
-    });
-  const { commits, kept, overMax, lines, frames, sides } = await collect(top, sha, path, since, max).catch((error) => explainPartialClone(top, error));
-  // A parentless first frame in a shallow clone is the cut, even though git shows the file as created there.
-  const cut = !kept[0].parents.length && await isShallow(top);
-  if (kept.length < commits.length) warn(`skipped ${commits.length - kept.length} version(s) that were binary, unreadable or over 2 MB`);
-
+/** The commit as it leaves this process. One publisher keeps one "Author N" numbering. */
+export function publisher(redactAuthors) {
   const authors = new Map();
   const author = (name) => {
     if (!redactAuthors) return scrub(name);
     if (!authors.has(name)) authors.set(name, `Author ${authors.size + 1}`);
     return authors.get(name);
   };
-  const publish = (c) => ({
+  return (c) => ({
     hash: c.hash,
     short: c.hash.slice(0, 7),
     subject: scrub(c.subject),
@@ -217,6 +218,18 @@ export async function buildHistory({ file, repo, rev = 'HEAD', since, max = 300,
     removed: c.removed ?? 0,
     pr: Number(/\(#(\d+)\)\s*$|^Merge pull request #(\d+)/.exec(c.subject)?.slice(1).find(Boolean)) || null,
   });
+}
+
+// `at` ({ top, path }) skips looking the file up on disk.
+export async function buildHistory({ file, repo, at, rev = 'HEAD', since, max = 300, redactAuthors = false, publish = publisher(redactAuthors), warn = () => {} }) {
+  if (rev.startsWith('-')) throw new UserError(`Invalid revision: ${rev}`, 2);
+  const { top, path } = at ?? await locate(file, repo);
+  const sha = await resolveCommit(top, rev);
+  const { commits, kept, overMax, lines, frames, sides } = await collect(top, sha, path, since, max).catch((error) => explainPartialClone(top, error));
+  // A parentless first frame in a shallow clone is the cut, even though git shows the file as created there.
+  const cut = !kept[0].parents.length && await isShallow(top);
+  if (kept.length < commits.length) warn(`skipped ${commits.length - kept.length} version(s) that were binary, unreadable or over 2 MB`);
+
   const remote = await git(top, ['remote', 'get-url', 'origin']).then((o) => o.toString(), () => '');
   return {
     version: 1,

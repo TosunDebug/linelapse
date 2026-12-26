@@ -3,18 +3,20 @@ import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { UserError } from './errors.js';
 import { buildHistory } from './history.js';
+import { buildRepo, kindOf } from './repo.js';
 import { renderHtml } from './html.js';
 import { startServer } from './server.js';
 import { openBrowser } from './open.js';
 
-const HELP = `Usage: linelapse <file> [options]
+const HELP = `Usage: linelapse [file or folder] [options]
 
-Replay the git history of one file in your browser.
+Replay the git history of a whole repository in your browser.
+With a folder: only that folder. With a file: the file, line by line.
 
   --repo <dir>       repository (the file path is relative to it)
   --rev <rev>        end at this revision (default: HEAD)
   --since <date>     only commits after this date
-  --max <n>          at most n commits, newest kept (default: 300)
+  --max <n>          at most n commits, newest kept (default: 300; repository: 2000)
   --html [path]      write a single HTML file instead of serving
   --force            let --html overwrite an existing file
   --json             print the data to stdout
@@ -55,8 +57,8 @@ function parse(argv) {
   } catch (error) {
     throw new UserError(error.message.split(/\. |\n/)[0], 2);
   }
-  // `linelapse --html app.js`: the word after --html was the input file.
-  if (!positionals.length && borrowed !== null && values.html === borrowed) {
+  // `linelapse --html app.js`: the word after --html was the input file, unless it names a page to write.
+  if (!positionals.length && borrowed !== null && values.html === borrowed && !/\.html?$/i.test(borrowed)) {
     positionals = [borrowed];
     values.html = '';
   }
@@ -71,18 +73,18 @@ const real = (path) => {
   }
 };
 
-function writeHtml(target, html, force, source) {
+function writeHtml(target, html, force, source, hint = '') {
   if (real(target) === real(source)) throw new UserError(`Refusing to overwrite the source file: ${target}`);
   try {
     writeFileSync(target, html, { flag: force ? 'w' : 'wx' });
   } catch (error) {
-    if (error.code === 'EEXIST') throw new UserError(`${target} already exists (use --force to overwrite)`);
+    if (error.code === 'EEXIST') throw new UserError(`${target} already exists (use --force to overwrite${hint})`);
     throw new UserError(`Cannot write ${target}: ${error.code}`);
   }
 }
 
-async function serve(html, port, open) {
-  const { server, url } = await startServer(html, port).catch((error) => {
+async function serve(html, port, open, filePage) {
+  const { server, url } = await startServer(html, port, filePage).catch((error) => {
     throw new UserError(`Cannot listen on port ${port}: ${error.code}`);
   });
   process.stdout.write(`linelapse is playing at ${url}  (Ctrl+C to stop)\n`);
@@ -104,24 +106,36 @@ async function run(argv) {
     const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     return process.stdout.write(`${version}\n`);
   }
-  if (positionals.length !== 1) throw new UserError('Expected exactly one file (see --help)', 2);
+  if (positionals.length > 1) throw new UserError('Expected at most one file or folder (see --help)', 2);
   if (values.json && values.html !== undefined) throw new UserError('Use either --json or --html', 2);
   const port = values.port === undefined ? 0 : integer('port', values.port, 0, 65535);
   const slow = process.stderr.isTTY ? setTimeout(() => process.stderr.write('Reading history...\n'), 1000) : undefined;
-  const data = await buildHistory({
-    file: positionals[0],
+  const [input] = positionals;
+  const { folder, at } = input === undefined ? { folder: true } : await kindOf({ repo: values.repo, path: input, rev: values.rev });
+  const options = {
     repo: values.repo,
     rev: values.rev,
     since: values.since,
     max: values.max === undefined ? undefined : integer('max', values.max, 1, 100000),
     redactAuthors: values['redact-authors'],
     warn: (message) => process.stderr.write(`linelapse: ${message}\n`),
-  }).finally(() => clearTimeout(slow));
+  };
+  const { data, fileFilm } = await (folder ? buildRepo({ ...options, dir: input }) : buildHistory({ ...options, file: input, at }).then((data) => ({ data })))
+    .finally(() => clearTimeout(slow));
   if (values.json) return process.stdout.write(`${JSON.stringify(data)}\n`);
+  if (values.html === undefined) {
+    const filePage = fileFilm && (async (index) => {
+      const film = await fileFilm(index);
+      return film && renderHtml({ ...film, map: true });
+    });
+    // `live`: the page can open the line film of a file. A single HTML file has no server behind it.
+    return serve(renderHtml(folder ? { ...data, live: true } : data), port, !values['no-open'], filePage);
+  }
   const html = renderHtml(data);
-  if (values.html === undefined) return serve(html, port, !values['no-open']);
-  const target = values.html || `${basename(data.file)}.linelapse.html`;
-  writeHtml(target, html, values.force, resolve(values.repo ?? '.', positionals[0]));
+  const target = values.html || `${basename(data.file ?? data.repo)}.linelapse.html`;
+  // `--html index.html` alone names the page to write; the file may have been meant as the input.
+  const hint = input === undefined && values.html ? `; for the film of that file: linelapse ${values.html} --html` : '';
+  writeHtml(target, html, values.force, resolve(values.repo ?? '.', input ?? '.'), hint);
   process.stdout.write(`Wrote ${target} (${data.commits.length} commits)\n`);
 }
 

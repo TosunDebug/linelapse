@@ -5,6 +5,8 @@ import { childEnv, findExecutable } from './which.js';
 // The -c values pin user settings that would change what we read.
 const BASE = ['--no-pager', '--literal-pathspecs', '-c', 'core.quotepath=off', '-c', 'diff.algorithm=myers',
   '-c', 'diff.relative=false', '-c', 'diff.renameLimit=7000',
+  // diff-tree reads the index, which would start the program named in core.fsmonitor.
+  '-c', 'core.fsmonitor=false',
   // --follow builds its own diff options from the config, so -O on the command line would not reach it.
   '-c', 'diff.orderFile=/dev/null'];
 // A partial clone must not reach the network behind the user's back (the protocol list covers git < 2.45).

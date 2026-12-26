@@ -62,3 +62,38 @@ test('server answers only GET / for a local Host', async (t) => {
   assert.equal((await get('/etc', `127.0.0.1:${port}`)).statusCode, 404);
   assert.equal((await get('/', `127.0.0.1:${port}`, 'POST')).statusCode, 405);
 });
+
+test('repository data gives the map page, with every placeholder filled', () => {
+  const html = renderHtml({ version: 1, kind: 'repo', files: [{ path: 'src/a.js' }] });
+  assert.doesNotMatch(html, /<!--(STYLE|HLJS|DATA|SCRIPT)-->/);
+  assert.match(html, /aria-label="Map of the files/);
+  assert.match(html, /window\.__LINELAPSE__=\{"version":1,"kind":"repo"/);
+  assert.ok(html.includes(`<meta http-equiv="Content-Security-Policy" content="${CSP}">`));
+  assert.match(CSP, /connect-src 'none'/);
+});
+
+test('server: /file/<index> is an HTML page, errors never carry local details', async (t) => {
+  const asked = [];
+  const { server, url } = await startServer('<p>map</p>', 0, async (index) => {
+    asked.push(index);
+    if (index === 1) throw new Error('ENOENT: C:\\Users\\someone\\repo\\a.js');
+    return index === 0 ? '<p>film</p>' : null;
+  });
+  t.after(() => server.close());
+  const { port, hostname } = new URL(url);
+  const get = (path, host = `127.0.0.1:${port}`) => new Promise((resolve, reject) => {
+    request({ host: hostname, port, path, headers: { host }, agent: false }, (res) => {
+      let body = '';
+      res.on('data', (d) => { body += d; }).on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    }).on('error', reject).end();
+  });
+  const ok = await get('/file/0');
+  assert.deepEqual([ok.status, ok.body, ok.headers['content-type']], [200, '<p>film</p>', 'text/html; charset=utf-8']);
+  assert.equal(ok.headers['content-security-policy'], CSP);
+  assert.equal((await get('/file/7')).status, 404);
+  for (const path of ['/file/', '/file/a.js', '/file/-1', '/file/0/x', '/file/0?x=1', '/file/12345678']) assert.equal((await get(path)).status, 404, path);
+  const failed = await get('/file/1');
+  assert.deepEqual([failed.status, failed.body], [500, 'Could not read this file']);
+  assert.equal((await get('/file/0', `evil.example:${port}`)).status, 403);
+  assert.deepEqual(asked, [0, 7, 1]);
+});

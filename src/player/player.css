@@ -26,6 +26,8 @@ button{cursor:pointer;border:0;background:none}
 .top{display:flex;align-items:center;gap:20px;padding:12px 24px}
 h1{font-size:17px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 h1 span{font-weight:400;color:var(--soft)}
+.back{flex:none;color:var(--ink);font-weight:700}
+.back[hidden]{display:none}
 .note{color:var(--soft);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .seg{display:flex;border:0;padding:0;flex:none}
 .seg label{cursor:pointer}

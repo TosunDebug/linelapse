@@ -1,7 +1,7 @@
 {
   "name": "linelapse",
-  "version": "0.1.0",
-  "description": "Replay a file's git history like a film, and see which lines an AI agent wrote.",
+  "version": "0.2.0",
+  "description": "Replay the git history of a repository or a file like a film, and see which lines came from agent-signed commits.",
   "type": "module",
   "license": "MIT",
   "author": "TosunDebug",
