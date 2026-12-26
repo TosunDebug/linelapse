@@ -306,7 +306,7 @@ describe('random histories agree with git at every commit', { concurrency: true 
   }
 });
 
-test('CLI: no argument and a folder give the repository film; no screen yet', (t) => {
+test('CLI: no argument and a folder give the repository film', (t) => {
   const r = makeRepo(t);
   r.write('src/a', '1\n');
   r.write('b', '1\n');
@@ -317,11 +317,6 @@ test('CLI: no argument and a folder give the repository film; no screen yet', (t
   assert.equal(JSON.parse(run(r.dir, 'src', '--json').stdout).dir, 'src');
   assert.equal(JSON.parse(run(join(r.dir, 'src'), '.', '--json').stdout).dir, 'src');
   assert.equal(JSON.parse(run('.', '--repo', r.dir, '--json').stdout).files.length, 2);
-  for (const args of [['--no-open'], ['--html']]) {
-    const out = run(r.dir, ...args);
-    assert.equal(out.status, 1, args.join(' '));
-    assert.match(out.stderr, /no screen yet.*--json/);
-  }
 });
 
 test('server: a file film by index only', async (t) => {
@@ -336,7 +331,11 @@ test('server: a file film by index only', async (t) => {
   // Anything at the path on disk now must not change which repository is read.
   r.write('a.js/.keep', '');
   const { data, fileFilm } = await buildRepo({ repo: r.dir, redactAuthors: true });
-  const { server, url } = await startServer('<p>repo</p>', 0, fileFilm);
+  // JSON in place of the HTML page, so the film can be read back.
+  const { server, url } = await startServer('<p>repo</p>', 0, async (i) => {
+    const film = await fileFilm(i);
+    return film && JSON.stringify(film);
+  });
   t.after(() => server.close());
   const get = async (path) => {
     const res = await fetch(new URL(path, url));
@@ -347,7 +346,7 @@ test('server: a file film by index only', async (t) => {
   const film = JSON.parse(body);
   assert.deepEqual([film.file, film.commits.length, film.commits[0].author], ['c.js', 2, 'Author 1']);
   assert.equal(JSON.parse((await get(`file/${index(data, 'a.js')}`))[1]).commits.length, 2);
-  assert.match((await get(''))[2], /connect-src 'self'/);
+  assert.match((await get(''))[2], /connect-src 'none'/);
   for (const path of ['file/99', 'file/a.js', 'file/-1', 'file/0/x', 'file/0?x=1', 'file/']) assert.equal((await get(path))[0], 404, path);
   const host = await new Promise((resolve) => request(new URL('file/0', url), { headers: { host: 'evil.example' } }, (res) => resolve(res.statusCode)).end());
   assert.equal(host, 403);
