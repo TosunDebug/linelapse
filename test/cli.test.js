@@ -33,10 +33,10 @@ test('--help and --version', () => {
 
 test('exit codes: 2 for bad arguments, 1 for runtime errors, one line, no stack', (t) => {
   const r = fixture(t);
-  for (const args of [[], ['--nope'], ['a', 'b'], ['src/a.js', '--max', '0'], ['src/a.js', '--port', '70000'], ['src/a.js', '--rev=-x'], ['src/a.js', '--rev']]) {
+  for (const args of [['--nope'], ['a', 'b'], ['src/a.js', '--max', '0'], ['src/a.js', '--port', '70000'], ['src/a.js', '--rev=-x'], ['src/a.js', '--rev']]) {
     assert.equal(run(r.dir, ...args).status, 2, args.join(' '));
   }
-  for (const args of [['missing.js'], ['src'], ['src/a.js', '--rev', 'nosuch']]) {
+  for (const args of [['missing.js'], ['src/a.js', '--rev', 'nosuch']]) {
     const out = run(r.dir, ...args, '--json');
     assert.equal(out.status, 1, args.join(' '));
     assert.equal(out.stderr.trim().split('\n').length, 1, out.stderr);

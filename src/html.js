@@ -24,6 +24,8 @@ export function assemble(template, { style, hljs, data, script: code }) {
 }
 
 export function renderHtml(data) {
+  // The one place to remove when the repository screen exists (it also needs the server's connect-src 'self').
+  if (data.kind === 'repo') throw new UserError('The repository film has no screen yet; use --json');
   if (!renderHtml.ready()) throw new UserError('Player files are missing from this installation (src/player)');
   const [template, font, css, hljs, code] = PARTS.map((name) => readFileSync(player(name), 'utf8'));
   return assemble(template, { style: `${font}\n${css}`, hljs, data, script: code });
