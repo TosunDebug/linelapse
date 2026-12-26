@@ -1,0 +1,15 @@
+.ground{background:var(--ground);padding:0 24px}
+.land{position:relative;overflow:hidden}
+.land canvas{position:absolute;inset:0;width:100%;height:100%}
+.land.live{cursor:pointer}
+.ghost.wide{width:auto;white-space:nowrap}
+.tip{position:absolute;left:0;top:0;max-width:min(360px,90%);padding:9px 13px 10px;background:var(--ink);color:var(--sheet);pointer-events:none;overflow-wrap:anywhere}
+.tip strong{display:block}
+.tip span{display:block;opacity:.82}
+.legend .of{color:var(--soft)}
+.legend .of::before{display:none}
+@media (max-width:760px){
+  .ground{padding:0 14px}
+  .top h1{flex:1 1 0}
+  .legend{flex-wrap:wrap}
+}

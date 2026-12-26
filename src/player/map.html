@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>linelapse</title>
+<!--STYLE-->
+</head>
+<body>
+<header class="top">
+  <h1 id="file"></h1>
+  <p id="note" class="note"></p>
+  <fieldset class="seg" id="modes">
+    <legend class="sr">Color files by</legend>
+    <label><input type="radio" name="mode" value="origin"><span>Agent or not</span></label>
+    <label><input type="radio" name="mode" value="author"><span>Author</span></label>
+  </fieldset>
+  <button id="video" class="ghost wide" type="button">Save video</button>
+  <button id="theme" class="ghost" type="button">Dark</button>
+</header>
+
+<main class="stage ground">
+  <div id="view" class="view land" tabindex="0" role="region" aria-label="Map of the files. A bigger block has more lines. The up and down arrows move between files, the biggest first.">
+    <canvas id="map" aria-hidden="true"></canvas>
+    <div id="tip" class="tip" role="status" hidden></div>
+  </div>
+</main>
+
+<section class="caption" aria-label="Current commit">
+  <div class="said">
+    <p id="subject" class="subject"></p>
+    <p id="meta" class="meta"></p>
+  </div>
+  <div class="transport">
+    <button id="prev" type="button" aria-label="Previous commit"><svg viewBox="0 0 20 20"><path d="M13 4v12L6 10zM4 4h2v12H4z"/></svg></button>
+    <button id="play" class="play" type="button" aria-label="Play"><svg viewBox="0 0 20 20"><path id="playicon" d="M5 3l12 7-12 7z"/></svg></button>
+    <button id="next" type="button" aria-label="Next commit"><svg viewBox="0 0 20 20"><path d="M7 4v12l7-6zM14 4h2v12h-2z"/></svg></button>
+    <button id="speed" class="speed" type="button" aria-label="Playback speed">1×</button>
+  </div>
+</section>
+
+<section class="loom" aria-label="Timeline">
+  <div class="cloth" id="cloth">
+    <canvas id="weave" aria-hidden="true"></canvas>
+    <canvas id="over" aria-hidden="true"></canvas>
+    <input id="scrub" type="range" min="0" step="1" value="0" aria-label="Commit">
+  </div>
+  <div class="under">
+    <ul id="legend" class="legend"></ul>
+    <p id="count" class="count"></p>
+  </div>
+</section>
+<!--HLJS-->
+<!--DATA-->
+<!--SCRIPT-->
+</body>
+</html>

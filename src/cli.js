@@ -10,8 +10,8 @@ import { openBrowser } from './open.js';
 
 const HELP = `Usage: linelapse [file or folder] [options]
 
-Replay the git history of one file in your browser.
-Without a file (or with a folder): the whole repository (--json only for now).
+Replay the git history of a whole repository in your browser.
+With a folder: only that folder. With a file: the file, line by line.
 
   --repo <dir>       repository (the file path is relative to it)
   --rev <rev>        end at this revision (default: HEAD)
@@ -91,8 +91,8 @@ function writeHtml(target, html, force, source) {
   }
 }
 
-async function serve(html, port, open, fileFilm) {
-  const { server, url } = await startServer(html, port, fileFilm).catch((error) => {
+async function serve(html, port, open, filePage) {
+  const { server, url } = await startServer(html, port, filePage).catch((error) => {
     throw new UserError(`Cannot listen on port ${port}: ${error.code}`);
   });
   process.stdout.write(`linelapse is playing at ${url}  (Ctrl+C to stop)\n`);
@@ -131,8 +131,15 @@ async function run(argv) {
   const { data, fileFilm } = await (folder ? buildRepo({ ...options, dir: input }) : buildHistory({ ...options, file: input }).then((data) => ({ data })))
     .finally(() => clearTimeout(slow));
   if (values.json) return process.stdout.write(`${JSON.stringify(data)}\n`);
+  if (values.html === undefined) {
+    const filePage = fileFilm && (async (index) => {
+      const film = await fileFilm(index);
+      return film && renderHtml({ ...film, map: true });
+    });
+    // `live`: the page can open the line film of a file. A single HTML file has no server behind it.
+    return serve(renderHtml(folder ? { ...data, live: true } : data), port, !values['no-open'], filePage);
+  }
   const html = renderHtml(data);
-  if (values.html === undefined) return serve(html, port, !values['no-open'], fileFilm);
   const target = values.html || `${basename(data.file ?? data.repo)}.linelapse.html`;
   writeHtml(target, html, values.force, resolve(values.repo ?? '.', input ?? '.'));
   process.stdout.write(`Wrote ${target} (${data.commits.length} commits)\n`);
