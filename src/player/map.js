@@ -342,7 +342,7 @@ function mark(g) {
 }
 function pick(f) {
   if (f === picked) return;
-  picked = f; tip.hidden = f === null;
+  picked = f; tip.hidden = f === null; $('spoken').textContent = '';
   if (f !== null) describe();
 }
 function describe() {
@@ -356,7 +356,7 @@ function describe() {
 }
 const hit = e => {
   const r = view.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  return scene.boxes.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)?.f ?? null;
+  return scene.boxes.find(b => size[b.f] >= 0 && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)?.f ?? null;
 };
 function open(f) {
   if (!D.live || f === null) return;
@@ -383,7 +383,7 @@ function settle(dt) {
 function show(time) {
   const ci = Math.floor(p);
   goto(ci, playing);
-  if (ci !== shown || !playing && told !== ci) { shown = ci; tell(ci, time); if (picked !== null && size[picked] >= 0) describe(); }
+  if (ci !== shown || !playing && told !== ci) { shown = ci; tell(ci, time); if (picked !== null) size[picked] < 0 ? pick(null) : describe(); }
   if (+scrub.value !== ci) scrub.value = ci;
 }
 function tick(time) {
@@ -408,8 +408,8 @@ function play() {
   if (p >= LAST) { p = 0; now.fill(0); told = -1; }
   playing = true; toldAt = 0; icon(); wake();
 }
-function pause() { playing = false; p = Math.floor(p); toldAt = 0; told = -1; icon(); wake(); }
-function jump(c) { if (film) film.stop(); p = clamp(c, 0, LAST); pause(); }
+function pause() { if (film) film.stop(); playing = false; p = Math.floor(p); toldAt = 0; told = -1; icon(); wake(); }
+function jump(c) { p = clamp(c, 0, LAST); pause(); }
 
 // ---------- save the film as a video, drawn off screen at a fixed size ----------
 let film = null;
@@ -472,7 +472,8 @@ $('video').onclick = () => film ? film.stop() : record();
 
 // ---------- events ----------
 view.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { pick(hit(e)); if (!ticking) draw(); } });
-view.addEventListener('pointerleave', () => { pick(null); if (!ticking) draw(); });
+// A finger lifting also "leaves": only the mouse clears, so a tap stays picked for the second one.
+view.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { pick(null); if (!ticking) draw(); } });
 view.addEventListener('click', e => {
   const f = hit(e), touch = e.pointerType && e.pointerType !== 'mouse';
   if (!touch || f === picked) return open(f);
@@ -483,9 +484,11 @@ view.addEventListener('keydown', e => {
   if (e.key === 'Enter' && picked !== null) { e.preventDefault(); return open(picked); }
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   e.preventDefault();
-  if (playing) pause();
-  const list = scene.boxes.map(b => b.f).sort((a, b) => size[b] - size[a]), i = list.indexOf(picked);
+  if (playing && !film) pause();        // picking a file does not spoil a recording
+  const list = scene.boxes.map(b => b.f).filter(f => size[f] >= 0).sort((a, b) => size[b] - size[a]), i = list.indexOf(picked);
   if (list.length) pick(list[clamp(i + (e.key === 'ArrowDown' ? 1 : -1), 0, list.length - 1)]);
+  // Only a keyboard pick is read out; the pointer would chatter.
+  if (picked !== null) $('spoken').textContent = [...tip.children].map(c => c.textContent).join('. ');
   draw();
 });
 $('play').onclick = () => { if (film) film.stop(); playing ? pause() : play(); };

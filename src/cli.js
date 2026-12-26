@@ -1,9 +1,9 @@
-import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { UserError } from './errors.js';
 import { buildHistory } from './history.js';
-import { buildRepo } from './repo.js';
+import { buildRepo, kindOf } from './repo.js';
 import { renderHtml } from './html.js';
 import { startServer } from './server.js';
 import { openBrowser } from './open.js';
@@ -57,21 +57,13 @@ function parse(argv) {
   } catch (error) {
     throw new UserError(error.message.split(/\. |\n/)[0], 2);
   }
-  // `linelapse --html app.js`: the word after --html was the input file.
-  if (!positionals.length && borrowed !== null && values.html === borrowed) {
+  // `linelapse --html app.js`: the word after --html was the input file, unless it names a page to write.
+  if (!positionals.length && borrowed !== null && values.html === borrowed && !/\.html?$/i.test(borrowed)) {
     positionals = [borrowed];
     values.html = '';
   }
   return { values, positionals };
 }
-
-const isDirectory = (path) => {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-};
 
 const real = (path) => {
   try {
@@ -81,12 +73,12 @@ const real = (path) => {
   }
 };
 
-function writeHtml(target, html, force, source) {
+function writeHtml(target, html, force, source, hint = '') {
   if (real(target) === real(source)) throw new UserError(`Refusing to overwrite the source file: ${target}`);
   try {
     writeFileSync(target, html, { flag: force ? 'w' : 'wx' });
   } catch (error) {
-    if (error.code === 'EEXIST') throw new UserError(`${target} already exists (use --force to overwrite)`);
+    if (error.code === 'EEXIST') throw new UserError(`${target} already exists (use --force to overwrite${hint})`);
     throw new UserError(`Cannot write ${target}: ${error.code}`);
   }
 }
@@ -119,7 +111,7 @@ async function run(argv) {
   const port = values.port === undefined ? 0 : integer('port', values.port, 0, 65535);
   const slow = process.stderr.isTTY ? setTimeout(() => process.stderr.write('Reading history...\n'), 1000) : undefined;
   const [input] = positionals;
-  const folder = input === undefined || isDirectory(resolve(values.repo ?? '.', input));
+  const { folder, at } = input === undefined ? { folder: true } : await kindOf({ repo: values.repo, path: input, rev: values.rev });
   const options = {
     repo: values.repo,
     rev: values.rev,
@@ -128,7 +120,7 @@ async function run(argv) {
     redactAuthors: values['redact-authors'],
     warn: (message) => process.stderr.write(`linelapse: ${message}\n`),
   };
-  const { data, fileFilm } = await (folder ? buildRepo({ ...options, dir: input }) : buildHistory({ ...options, file: input }).then((data) => ({ data })))
+  const { data, fileFilm } = await (folder ? buildRepo({ ...options, dir: input }) : buildHistory({ ...options, file: input, at }).then((data) => ({ data })))
     .finally(() => clearTimeout(slow));
   if (values.json) return process.stdout.write(`${JSON.stringify(data)}\n`);
   if (values.html === undefined) {
@@ -141,7 +133,9 @@ async function run(argv) {
   }
   const html = renderHtml(data);
   const target = values.html || `${basename(data.file ?? data.repo)}.linelapse.html`;
-  writeHtml(target, html, values.force, resolve(values.repo ?? '.', input ?? '.'));
+  // `--html index.html` alone names the page to write; the file may have been meant as the input.
+  const hint = input === undefined && values.html ? `; for the film of that file: linelapse ${values.html} --html` : '';
+  writeHtml(target, html, values.force, resolve(values.repo ?? '.', input ?? '.'), hint);
   process.stdout.write(`Wrote ${target} (${data.commits.length} commits)\n`);
 }
 

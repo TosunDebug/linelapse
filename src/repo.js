@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { UserError } from './errors.js';
 import { git, normalizeRemote, repoName } from './git.js';
@@ -187,6 +187,50 @@ async function collect(top, sha, prefix, since, max) {
   return { commits, sides, ...tracked, truncated: overMax || cut || Boolean(base && (!prefix || start.length)) };
 }
 
+const isDirectory = (path) => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+/** The repository that holds `path` (it may be gone from disk) and the path inside it. */
+async function inRepo(repo, path) {
+  const target = resolve(repo ?? process.cwd(), path ?? '.');
+  let dir = target;
+  while (!isDirectory(dir) && dir !== dirname(dir)) dir = dirname(dir);
+  const { top, prefix } = await topLevel(dir);
+  const inside = path === undefined ? '' : (prefix + relative(dir, target).split(sep).join('/')).replace(/\/$/, '');
+  return { target, top, path: inside };
+}
+
+/**
+ * Is `path` a folder or a file at `rev`? git knows about what the disk no longer has.
+ * `at` is set when git answered "file", so the film does not depend on what is on disk now.
+ */
+export async function kindOf({ repo, path, rev = 'HEAD' }) {
+  const disk = { folder: isDirectory(resolve(repo ?? '.', path)) };
+  // Bad arguments are reported by the film builder.
+  if (rev.startsWith('-') || (repo && !existsSync(repo))) return disk;
+  try {
+    const found = await inRepo(repo, path);
+    const { top } = found;
+    const sha = await resolveCommit(top, rev);
+    let type = await git(top, ['cat-file', '-t', `${sha}:${found.path}`]).then((o) => o.toString().trim(), () => null);
+    if (!type) {
+      // Gone at this revision: see what the last commit that touched it removed.
+      const names = (await git(top, ['log', '-1', '--no-show-signature', '--no-follow', '--first-parent', '--diff-merges=first-parent',
+        '--no-renames', '--name-only', '-z', '--format=', sha, '--', found.path])).toString().split('\0').map((n) => n.replace(/^\n+/, ''));
+      if (names.some((n) => n.startsWith(`${found.path}/`))) type = 'tree';
+      else if (names.includes(found.path)) type = 'blob';
+    }
+    if (type === 'tree') return { folder: true };
+    if (type === 'blob') return { folder: false, at: { top, path: found.path } };
+  } catch { /* the film builder reports what is wrong */ }
+  return disk;
+}
+
 /**
  * The history of a whole repository or one folder: paths and line counts only, never file text.
  * Returns { data, fileFilm } where fileFilm(index) is the line film of data.files[index].
@@ -194,13 +238,8 @@ async function collect(top, sha, prefix, since, max) {
 export async function buildRepo({ repo, dir, rev = 'HEAD', since, max = 2000, redactAuthors = false, warn = () => {} }) {
   if (rev.startsWith('-')) throw new UserError(`Invalid revision: ${rev}`, 2);
   if (repo && !existsSync(repo)) throw new UserError(`No such directory: ${repo}`);
-  const target = resolve(repo ?? process.cwd(), dir ?? '.');
   // A folder that has since been deleted still has a history.
-  let exists = target;
-  while (!existsSync(exists) && exists !== dirname(exists)) exists = dirname(exists);
-  const found = await topLevel(exists);
-  const { top } = found;
-  const prefix = dir === undefined ? '' : (found.prefix + relative(exists, target).split(sep).join('/')).replace(/\/$/, '');
+  const { top, path: prefix } = await inRepo(repo, dir);
   const sha = await resolveCommit(top, rev);
   const { commits, sides, files, start, changes, skipped, truncated } = await collect(top, sha, prefix, since, max)
     .catch((error) => explainPartialClone(top, error));
@@ -235,8 +274,21 @@ export async function buildRepo({ repo, dir, rev = 'HEAD', since, max = 2000, re
     skipped: { binary: files.length - kept.size, symlink: skipped.symlink.size, submodule: skipped.submodule.size },
   };
   // Only paths from this film are ever read, and only from this repository: nothing is looked up on disk.
-  const fileFilm = async (index) => (index < paths.length
-    ? buildHistory({ at: { top, path: paths[index] }, rev: sha, since, publish, warn })
-    : null);
+  const ids = [...kept.keys()];
+  const last = [];
+  changes.forEach((list, i) => list.forEach(({ file }) => { last[file] = i; }));
+  const fileFilm = async (index) => {
+    if (index >= paths.length) return null;
+    const path = paths[index];
+    // Two files can end on the same path (one deleted, another renamed to it): end each film at its own last commit.
+    const shared = paths.indexOf(path) !== paths.lastIndexOf(path);
+    const end = (shared && commits[last[ids[index]]]?.hash) || sha;
+    const film = (after) => buildHistory({ at: { top, path }, rev: end, since: after, publish, warn });
+    // The map also shows files that did not change after --since: those are filmed without it.
+    return film(since).catch((error) => {
+      if (!since || !error.message.startsWith('No git history')) throw error;
+      return film();
+    });
+  };
   return { data, fileFilm };
 }
