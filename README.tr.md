@@ -1,27 +1,29 @@
 # linelapse
 
 [![CI](https://github.com/TosunDebug/linelapse/actions/workflows/ci.yml/badge.svg)](https://github.com/TosunDebug/linelapse/actions/workflows/ci.yml)
-[![Lisans: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Lisans: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/TosunDebug/linelapse/blob/main/LICENSE)
 
 Bütün bir deponun git geçmişini tarayıcıda film gibi oynatır; sonra istediğiniz dosyayı açıp satır satır izlersiniz. Hangi satırların yapay zekâ ajanı imzalı commit'lerden geldiği görünür.
 
-[English](README.md) | Türkçe
+[English](https://github.com/TosunDebug/linelapse/blob/main/README.md) | Türkçe
 
-![linelapse bir deponun geçmişini oynatıyor: bloklar dosya, turuncu satırlar ajan imzalı commit'lerden](docs/demo.webp)
+![linelapse bir deponun geçmişini oynatıyor: bloklar dosya, turuncu satırlar ajan imzalı commit'lerden](https://raw.githubusercontent.com/TosunDebug/linelapse/main/docs/demo.webp)
 
 Canlı demo: [bütün depo](https://tosundebug.github.io/linelapse/) veya [tek dosya](https://tosundebug.github.io/linelapse/file.html)
 
-Bir deponun içinde çalıştırın:
+[npm paketini](https://www.npmjs.com/package/linelapse) bir deponun içinde çalıştırın.
 
 ```sh
-npx github:TosunDebug/linelapse                # bütün depo
-npx github:TosunDebug/linelapse dosya/yolu     # tek dosya
-npx github:TosunDebug/linelapse klasor/yolu    # tek klasör
+npx linelapse                # bütün depo
+npx linelapse dosya/yolu     # tek dosya
+npx linelapse klasor/yolu    # tek klasör
 ```
 
 Node 20 veya üstü ile PATH'te `git` gerekir. Deponun dışından çalıştırırken `--repo <klasör>` verin.
 
-> **Windows'ta güvenmediğiniz depolar:** `npx` komutunu bu depoların içinde çalıştırmayın. npm komutları `cmd.exe` ile başlatır, o da önce bulunulan klasöre bakar. Depoya konmuş bir `node.cmd` veya `linelapse.cmd`, linelapse'ten önce çalışır. Komutu başka bir klasörden verin: `npx github:TosunDebug/linelapse --repo <klasör>`.
+GitHub üzerinden de çalıştırabilirsiniz. Bunun için `npx github:TosunDebug/linelapse` komutunu kullanın.
+
+> **Windows'ta güvenmediğiniz depolar:** `npx` komutunu bu depoların içinde çalıştırmayın. npm komutları `cmd.exe` ile başlatır, o da önce bulunulan klasöre bakar. Depoya konmuş bir `node.cmd` veya `linelapse.cmd`, linelapse'ten önce çalışır. Komutu başka bir klasörden verin: `npx linelapse --repo <klasör>`.
 
 ## Ekranda ne var
 
@@ -90,8 +92,8 @@ Haritadaki **Save video** düğmesi filmi tarayıcınızda 1280x720 olarak kayde
 ## Tek HTML dosyası olarak paylaşma
 
 ```sh
-npx github:TosunDebug/linelapse src/app.js --html app-gecmisi.html
-npx github:TosunDebug/linelapse --html film.html
+npx linelapse src/app.js --html app-gecmisi.html
+npx linelapse --html film.html
 ```
 
 İkinci komut bütün depoyu `film.html` dosyasına yazar.
@@ -129,7 +131,7 @@ Stil analizi veya tahmin yoktur.
 
 ## Gizlilik
 
-linelapse yerel deponuzu `git` ile okur ve ağ isteği yapmaz. Sunucu yalnız `127.0.0.1` adresini dinler; sayfa ağ bağlantılarını Content Security Policy ile engeller. Commit ve pull request bağlantıları yalnız siz tıklayınca açılır. (`npx` linelapse'i GitHub'dan indirir.)
+linelapse yerel deponuzu `git` ile okur ve ağ isteği yapmaz. Sunucu yalnız `127.0.0.1` adresini dinler; sayfa ağ bağlantılarını Content Security Policy ile engeller. Commit ve pull request bağlantıları yalnız siz tıklayınca açılır. (`npx` linelapse'i npm'den veya GitHub'dan indirebilir.)
 
 ## Claude Code'da kullanım
 
@@ -157,4 +159,4 @@ Bir dosyanın geçmişini oynatma fikri [pomber/git-history](https://github.com/
 
 ## Lisans
 
-[MIT](LICENSE). Üçüncü taraf bileşenler [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında. Demolar, [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python) deposunun geçmişini gösterir, MIT ([lisans metni](docs/DEMO_SOURCE_LICENSE)).
+[MIT](https://github.com/TosunDebug/linelapse/blob/main/LICENSE). Üçüncü taraf bileşenler [THIRD_PARTY.md](https://github.com/TosunDebug/linelapse/blob/main/THIRD_PARTY.md) dosyasında. Demolar, [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python) deposunun geçmişini gösterir, MIT ([lisans metni](https://github.com/TosunDebug/linelapse/blob/main/docs/DEMO_SOURCE_LICENSE)).
