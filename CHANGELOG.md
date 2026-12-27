@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1
+
+### English
+
+- Use `npx linelapse` in the quickstart and export examples. The GitHub command still works.
+- Link to the demo image, language guides, and license files with URLs that also work from npm.
+
+### Türkçe
+
+- Hızlı başlangıç ve dışa aktarma örneklerinde `npx linelapse` kullanılır. GitHub komutu çalışmaya devam eder.
+- Demo görseli, dil kılavuzları ve lisans dosyaları npm’den de açılabilen adreslere bağlandı.
+
 ## 0.2.0
 
 - Replay a whole repository or one folder: run `linelapse` with no argument or with a folder. Files are a map of blocks.

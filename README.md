@@ -1,27 +1,29 @@
 # linelapse
 
 [![CI](https://github.com/TosunDebug/linelapse/actions/workflows/ci.yml/badge.svg)](https://github.com/TosunDebug/linelapse/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/TosunDebug/linelapse/blob/main/LICENSE)
 
 Replay the git history of a whole repository in your browser as a film, then open any file and replay it line by line. You see which lines came from commits signed by an AI agent.
 
-English | [Türkçe](README.tr.md)
+English | [Türkçe](https://github.com/TosunDebug/linelapse/blob/main/README.tr.md)
 
-![linelapse replaying the history of a repository: blocks are files, orange lines came from agent-signed commits](docs/demo.webp)
+![linelapse replaying the history of a repository: blocks are files, orange lines came from agent-signed commits](https://raw.githubusercontent.com/TosunDebug/linelapse/main/docs/demo.webp)
 
 Live demo: [a whole repository](https://tosundebug.github.io/linelapse/) or [one file](https://tosundebug.github.io/linelapse/file.html)
 
-Run it inside a repository:
+Run the [npm package](https://www.npmjs.com/package/linelapse) inside a repository.
 
 ```sh
-npx github:TosunDebug/linelapse                 # the whole repository
-npx github:TosunDebug/linelapse path/to/file    # one file
-npx github:TosunDebug/linelapse path/to/folder  # one folder
+npx linelapse                # the whole repository
+npx linelapse path/to/file   # one file
+npx linelapse path/to/folder # one folder
 ```
 
 Requires Node 20 or newer and `git` on your PATH. From outside a repository, pass `--repo <dir>`.
 
-> **Repositories you do not trust, on Windows:** do not run `npx` inside them. npm starts commands through `cmd.exe`, which looks in the current folder first, so a `node.cmd` or `linelapse.cmd` planted in the repository would run before linelapse does. Run it from another folder: `npx github:TosunDebug/linelapse --repo <dir>`.
+You can also run `npx github:TosunDebug/linelapse` to get linelapse from GitHub.
+
+> **Repositories you do not trust, on Windows:** do not run `npx` inside them. npm starts commands through `cmd.exe`, which looks in the current folder first, so a `node.cmd` or `linelapse.cmd` planted in the repository would run before linelapse does. Run it from another folder: `npx linelapse --repo <dir>`.
 
 ## What you see
 
@@ -88,8 +90,8 @@ Without `--html` or `--json`, linelapse serves the page until you press Ctrl+C.
 ## Sharing as one HTML file
 
 ```sh
-npx github:TosunDebug/linelapse src/app.js --html app-history.html
-npx github:TosunDebug/linelapse --html film.html
+npx linelapse src/app.js --html app-history.html
+npx linelapse --html film.html
 ```
 
 The second command writes the whole repository to `film.html`.
@@ -127,7 +129,7 @@ There is no style analysis or guessing.
 
 ## Privacy
 
-linelapse reads your local repository with `git` and makes no network requests. The server listens on `127.0.0.1` only, and the page blocks network connections with a Content Security Policy. Commit and pull request links open the forge only when you click them. (`npx` itself downloads linelapse from GitHub.)
+linelapse reads your local repository with `git` and makes no network requests. The server listens on `127.0.0.1` only, and the page blocks network connections with a Content Security Policy. Commit and pull request links open the forge only when you click them. (`npx` may download linelapse from npm or GitHub.)
 
 ## Use it in Claude Code
 
@@ -155,4 +157,4 @@ The idea of replaying a file's history comes from [pomber/git-history](https://g
 
 ## License
 
-[MIT](LICENSE). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md). The demos show the history of [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python), MIT ([license text](docs/DEMO_SOURCE_LICENSE)).
+[MIT](https://github.com/TosunDebug/linelapse/blob/main/LICENSE). Third-party components are listed in [THIRD_PARTY.md](https://github.com/TosunDebug/linelapse/blob/main/THIRD_PARTY.md). The demos show the history of [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python), MIT ([license text](https://github.com/TosunDebug/linelapse/blob/main/docs/DEMO_SOURCE_LICENSE)).
