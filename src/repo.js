@@ -280,9 +280,8 @@ export async function buildRepo({ repo, dir, rev = 'HEAD', since, max = 2000, re
   const fileFilm = async (index) => {
     if (index >= paths.length) return null;
     const path = paths[index];
-    // Two files can end on the same path (one deleted, another renamed to it): end each film at its own last commit.
-    const shared = paths.indexOf(path) !== paths.lastIndexOf(path);
-    const end = (shared && commits[last[ids[index]]]?.hash) || sha;
+    // End at this file's last change so a later file or directory at its path stays out of its film.
+    const end = commits[last[ids[index]]]?.hash || sha;
     const film = (after) => buildHistory({ at: { top, path }, rev: end, since: after, publish, warn });
     // The map also shows files that did not change after --since: those are filmed without it.
     return film(since).catch((error) => {

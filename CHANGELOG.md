@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2
+
+### English
+
+- A deleted file's history now ends at its deletion, even if the same path later becomes a directory. Files inside the new directory keep their own history.
+
+### Türkçe
+
+- Silinen bir dosyanın geçmişi, aynı yolda daha sonra bir klasör oluşturulsa bile silindiği kayıtta biter. Yeni klasördeki dosyalar kendi geçmişlerini korur.
+
 ## 0.2.1
 
 ### English
