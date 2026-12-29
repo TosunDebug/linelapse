@@ -157,3 +157,30 @@ test('--until pins one UTC snapshot before classifying files, folders and reposi
     assert.equal(run(r.dir, '--json', '--until=' + date).status, 2, date);
   }
 });
+
+test('redact messages omits subjects, bodies and PR numbers from both exports', (t) => {
+  const r = fixture(t);
+  r.write('src/a.js', 'updated\n');
+  r.commit('UnpublishedName (#702)\n\nInternalNotes');
+  for (const scope of [[], ['src/a.js']]) {
+    const before = run(r.dir, ...scope, '--json');
+    assert.match(before.stdout, /UnpublishedName/);
+    const after = run(r.dir, ...scope, '--redact-messages', '--redact-authors', '--json');
+    assert.equal(after.status, 0, after.stderr);
+    assert.doesNotMatch(after.stdout, /UnpublishedName|InternalNotes/);
+    const original = JSON.parse(before.stdout).commits;
+    const commits = JSON.parse(after.stdout).commits;
+    assert.deepEqual(commits.map(c => c.hash), original.map(c => c.hash));
+    assert.ok(original.some(c => c.pr === 702));
+    for (const c of commits) {
+      assert.equal(c.subject, 'Commit ' + c.short);
+      assert.equal(c.body, '');
+      assert.equal(c.pr, null);
+      assert.match(c.author, /^Author \d+$/);
+    }
+    const path = scope.length ? 'file.html' : 'repo.html';
+    const html = run(r.dir, ...scope, '--redact-messages', '--html', path);
+    assert.equal(html.status, 0, html.stderr);
+    assert.doesNotMatch(readFileSync(join(r.dir, path), 'utf8'), /UnpublishedName|InternalNotes/);
+  }
+});

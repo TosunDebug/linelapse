@@ -109,6 +109,8 @@ Sayfa sunucu olmadan, çevrimdışı açılır.
 
 Dosya yolları olduğu gibi yazılır; silinmiş dosyaların yolları da buna dahildir. Adında e-posta adresi veya gizli bilgi olan dosya da görünür; `--redact-authors` bunu değiştirmez.
 
+Commit metinlerini gizlemek için `linelapse --redact-messages --redact-authors --html review.html` kullanın. Başlıklardan çıkarılan PR numaraları da kaldırılır. Commit kimlikleri, kaynak etiketleri, yollar ve filmdeki kod görünür kalır.
+
 `--redact-authors` yalnız yazar adlarını değiştirir. Commit mesajlarında, dosya yollarında veya kodun içinde geçen adlar ve geri kalan her şey olduğu gibi kalır. Commit mesajlarındaki e-posta adresleri `[email]` olur; kodun veya yolların içindekiler değişmez.
 
 ## "Agent or not" nasıl karar verir

@@ -107,6 +107,8 @@ The `--json` output holds the same data as the page. A saved video shows file na
 
 File paths are written as they are, including the paths of deleted files. A file with an email address or a secret in its name shows up, and `--redact-authors` does not change that.
 
+For a replay without commit text, use `linelapse --redact-messages --redact-authors --html review.html`. This also omits PR numbers derived from subjects. Commit IDs, origin labels, paths, and any code in the replay remain visible.
+
 `--redact-authors` only replaces the author names. Names written in commit messages, paths or code stay, and so does everything else. Email addresses in commit messages are replaced with `[email]`; email addresses inside code or paths are not.
 
 ## How "Agent or not" decides
