@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+### English
+
+Use `--redact-messages` to omit commit subjects, bodies and inferred PR numbers from the timeline. Paths, code and identifiers remain visible.
+
+### Türkçe
+
+`--redact-messages` ile zaman çizelgesinden commit başlıklarını, açıklamalarını ve çıkarılan PR numaralarını kaldırın. Yollar, kod ve kimlikler görünür kalır.
+
 ## 0.3.0
 
 ### English

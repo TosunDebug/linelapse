@@ -24,13 +24,14 @@ With a folder: only that folder. With a file: the file, line by line.
   --port <n>         server port (default: random)
   --no-open          do not open the browser
   --redact-authors   replace names with "Author N"
+  --redact-messages  omit commit subjects, bodies and PR numbers
   --help, --version
 `;
 
 const OPTIONS = {
   repo: { type: 'string' }, rev: { type: 'string' }, since: { type: 'string' }, until: { type: 'string' }, max: { type: 'string' },
   html: { type: 'string' }, force: { type: 'boolean' }, json: { type: 'boolean' }, port: { type: 'string' },
-  'no-open': { type: 'boolean' }, 'redact-authors': { type: 'boolean' }, help: { type: 'boolean' }, version: { type: 'boolean' },
+  'no-open': { type: 'boolean' }, 'redact-authors': { type: 'boolean' }, 'redact-messages': { type: 'boolean' }, help: { type: 'boolean' }, version: { type: 'boolean' },
 };
 
 function integer(name, value, min, max) {
@@ -120,6 +121,7 @@ async function run(argv) {
     until: values.until,
     max: values.max === undefined ? undefined : integer('max', values.max, 1, 100000),
     redactAuthors: values['redact-authors'],
+    redactMessages: values['redact-messages'],
     warn: (message) => process.stderr.write(`linelapse: ${message}\n`),
   };
   const { data, fileFilm } = await (folder ? buildRepo({ ...options, dir: input }) : buildHistory({ ...options, file: input, at }).then((data) => ({ data })))

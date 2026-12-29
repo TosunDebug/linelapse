@@ -210,7 +210,7 @@ const scrub = (text) => text.replace(/[^\s<>()",;:@]+@[^\s<>()"',;:@]+\.[a-z]{2,
 const cleanBody = (body) => scrub(body.replace(FOOTER_LINES, '').replace(/^(?:[\w-]+-by:|Amp-Thread(?:-ID)?:).*(?:\n|$)/gim, '').trim()).slice(0, 2000);
 
 /** The commit as it leaves this process. One publisher keeps one "Author N" numbering. */
-export function publisher(redactAuthors) {
+export function publisher(redactAuthors, redactMessages = false) {
   const authors = new Map();
   const author = (name) => {
     if (!redactAuthors) return scrub(name);
@@ -220,20 +220,20 @@ export function publisher(redactAuthors) {
   return (c) => ({
     hash: c.hash,
     short: c.hash.slice(0, 7),
-    subject: scrub(c.subject),
-    body: cleanBody(c.body),
+    subject: redactMessages ? `Commit ${c.hash.slice(0, 7)}` : scrub(c.subject),
+    body: redactMessages ? '' : cleanBody(c.body),
     author: author(c.authorName),
     date: c.date,
     path: c.path,
     origin: detectOrigin({ authorName: c.authorName, authorEmail: c.authorEmail, message: `${c.subject}\n\n${c.body}` }),
     added: c.added ?? 0,
     removed: c.removed ?? 0,
-    pr: Number(/\(#(\d+)\)\s*$|^Merge pull request #(\d+)/.exec(c.subject)?.slice(1).find(Boolean)) || null,
+    pr: redactMessages ? null : Number(/\(#(\d+)\)\s*$|^Merge pull request #(\d+)/.exec(c.subject)?.slice(1).find(Boolean)) || null,
   });
 }
 
 // `at` ({ top, path }) skips looking the file up on disk.
-export async function buildHistory({ file, repo, at, rev = 'HEAD', since, until, max = 300, redactAuthors = false, publish = publisher(redactAuthors), warn = () => {} }) {
+export async function buildHistory({ file, repo, at, rev = 'HEAD', since, until, max = 300, redactAuthors = false, redactMessages = false, publish = publisher(redactAuthors, redactMessages), warn = () => {} }) {
   if (rev.startsWith('-')) throw new UserError(`Invalid revision: ${rev}`, 2);
   const { top, path } = at ?? await locate(file, repo);
   const sha = await resolveCommit(top, rev, until);

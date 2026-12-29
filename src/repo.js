@@ -235,7 +235,7 @@ export async function kindOf({ repo, path, rev = 'HEAD', until }) {
  * The history of a whole repository or one folder: paths and line counts only, never file text.
  * Returns { data, fileFilm } where fileFilm(index) is the line film of data.files[index].
  */
-export async function buildRepo({ repo, dir, rev = 'HEAD', since, until, max = 2000, redactAuthors = false, warn = () => {} }) {
+export async function buildRepo({ repo, dir, rev = 'HEAD', since, until, max = 2000, redactAuthors = false, redactMessages = false, warn = () => {} }) {
   if (rev.startsWith('-')) throw new UserError(`Invalid revision: ${rev}`, 2);
   if (repo && !existsSync(repo)) throw new UserError(`No such directory: ${repo}`);
   // A folder that has since been deleted still has a history.
@@ -247,7 +247,7 @@ export async function buildRepo({ repo, dir, rev = 'HEAD', since, until, max = 2
   const kept = new Map();
   files.forEach((file, i) => { if (!file.binary) kept.set(i, kept.size); });
   const paths = files.filter((f) => !f.binary).map((f) => f.path);
-  const publish = publisher(redactAuthors);
+  const publish = publisher(redactAuthors, redactMessages);
   const totals = (commit, list) => publish({
     ...commit,
     path: null,
