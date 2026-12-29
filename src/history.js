@@ -14,13 +14,25 @@ export const FORMAT = '%x00%x01%H%x00%P%x00%an%x00%ae%x00%aI%x00%s%x00%b%x00';
 const LOG = ['log', '--no-show-signature', '--no-ext-diff', '--no-textconv', '--no-color', '--encoding=UTF-8',
   '--root', '--first-parent', '--diff-merges=first-parent', '--raw', '--numstat', '--no-abbrev', '-z', `--format=${FORMAT}`, '-M'];
 
-export async function resolveCommit(top, rev) {
-  return git(top, ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`]).then(
+export async function resolveCommit(top, rev, until) {
+  if (until !== undefined) {
+    const date = new Date(until + 'T23:59:59Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || !Number.isFinite(date.getTime()) || !date.toISOString().startsWith(until)) {
+      throw new UserError('Expected --until YYYY-MM-DD (UTC)', 2);
+    }
+  }
+  const tip = await git(top, ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`]).then(
     (o) => o.toString().trim(),
     (error) => {
       if (error.gitStatus === undefined) throw error;
       throw new UserError(rev === 'HEAD' ? 'This repository has no commits yet' : `Unknown revision: ${rev}`);
     });
+  if (until === undefined) return tip;
+  // Pin the tip first. Filtering only the log would let later renames change the path type.
+  const selected = await git(top, ['rev-list', '--first-parent', '-1', `--until=${until}T23:59:59Z`, tip, '--']);
+  const sha = selected.toString().trim();
+  if (!sha) throw new UserError(`No git history through ${until} UTC`);
+  return sha;
 }
 
 export async function topLevel(dir) {
@@ -221,10 +233,10 @@ export function publisher(redactAuthors) {
 }
 
 // `at` ({ top, path }) skips looking the file up on disk.
-export async function buildHistory({ file, repo, at, rev = 'HEAD', since, max = 300, redactAuthors = false, publish = publisher(redactAuthors), warn = () => {} }) {
+export async function buildHistory({ file, repo, at, rev = 'HEAD', since, until, max = 300, redactAuthors = false, publish = publisher(redactAuthors), warn = () => {} }) {
   if (rev.startsWith('-')) throw new UserError(`Invalid revision: ${rev}`, 2);
   const { top, path } = at ?? await locate(file, repo);
-  const sha = await resolveCommit(top, rev);
+  const sha = await resolveCommit(top, rev, until);
   const { commits, kept, overMax, lines, frames, sides } = await collect(top, sha, path, since, max).catch((error) => explainPartialClone(top, error));
   // A parentless first frame in a shallow clone is the cut, even though git shows the file as created there.
   const cut = !kept[0].parents.length && await isShallow(top);

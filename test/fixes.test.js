@@ -102,3 +102,23 @@ test('two files that ended on the same path each open their own film', async (t)
   }
   assert.deepEqual(seen.sort(), ['b.js fourth', 'b.js third', 'x.js first', 'x.js second']);
 });
+
+test('deleted file film excludes later files inside a directory at the same path', async (t) => {
+  const r = makeRepo(t);
+  r.write('x', 'original file\n');
+  r.write('control', 'kept file\n');
+  r.commit('add files');
+  r.git('rm', '-q', 'x');
+  r.commit('delete x');
+  r.write('x/child', 'new child\n');
+  r.commit('add child');
+
+  const { data, fileFilm } = await buildRepo({ repo: r.dir });
+  const film = await fileFilm(data.files.findIndex((f) => f.path === 'x'));
+  assert.deepEqual(film.commits.map((c) => c.subject), ['add files', 'delete x']);
+  assert.deepEqual(film.lines.map((l) => l.text), ['original file']);
+  const control = await fileFilm(data.files.findIndex((f) => f.path === 'control'));
+  assert.deepEqual(control.lines.map((l) => l.text), ['kept file']);
+  const child = await fileFilm(data.files.findIndex((f) => f.path === 'x/child'));
+  assert.deepEqual(child.lines.map((l) => l.text), ['new child']);
+});

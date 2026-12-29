@@ -76,6 +76,7 @@ Add `#<commit hash>` (at least 4 characters) to the page address to open at that
 | `--repo <dir>` | Repository to read; the file or folder path is relative to it |
 | `--rev <rev>` | End at this revision (default: `HEAD`) |
 | `--since <date>` | Only commits after this date |
+| `--until YYYY-MM-DD` | Use the last first-parent commit reachable from `--rev` through 23:59:59 UTC on this day. Git uses the committer date for this cutoff. The displayed author date may differ. Example `npx linelapse src --since 2025-01-01T00:00:00Z --until 2025-01-31` |
 | `--max <n>` | At most n commits, newest kept (default: 300 for a file, 2000 for a repository or folder). A file opened from the map always uses 300 |
 | `--html [path]` | Write a single HTML file instead of serving (default name: `<file name>.linelapse.html`, or `<repository name>.linelapse.html` for a repository or folder) |
 | `--force` | Let `--html` overwrite an existing file |

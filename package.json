@@ -1,6 +1,6 @@
 {
   "name": "linelapse",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Replay the git history of a repository or a file like a film, and see which lines came from agent-signed commits.",
   "type": "module",
   "license": "MIT",

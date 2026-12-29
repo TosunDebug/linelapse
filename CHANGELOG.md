@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+### English
+
+- Use `--until YYYY-MM-DD` to replay a repository, folder or file through the end of a UTC day. The selected revision also determines whether a path was a file or a directory.
+- A deleted file's history now ends at its deletion, even if the same path later becomes a directory. Files inside the new directory keep their own history.
+
+### Türkçe
+
+- `--until YYYY-MM-DD` ile depo, klasör ya da dosya geçmişini belirtilen UTC gününün sonuna kadar oynatabilirsiniz. Yolun o tarihte dosya mı klasör mü olduğunu seçilen sürüm belirler.
+- Silinen bir dosyanın geçmişi, aynı yolda daha sonra bir klasör oluşturulsa bile silindiği kayıtta biter. Yeni klasördeki dosyalar kendi geçmişlerini korur.
+
 ## 0.2.1
 
 ### English

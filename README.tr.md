@@ -78,6 +78,7 @@ Haritadaki **Save video** düğmesi filmi tarayıcınızda 1280x720 olarak kayde
 | `--repo <dir>` | Okunacak depo; dosya veya klasör yolu buna göre verilir |
 | `--rev <rev>` | Bu revizyonda bitir (varsayılan: `HEAD`) |
 | `--since <date>` | Yalnız bu tarihten sonraki commit'ler |
+| `--until YYYY-MM-DD` | Seçilen günün sonuna (23:59:59 UTC) kadar `--rev` dalının ilk ebeveyn zincirindeki son kaydı kullanır. Filtre kaydın Git’e işlendiği tarihi (committer) kullanır. Gösterilen yazar tarihi farklı olabilir. Örnek `npx linelapse src --since 2025-01-01T00:00:00Z --until 2025-01-31` |
 | `--max <n>` | En çok n commit, en yeniler tutulur (varsayılan: dosyada 300, depo veya klasörde 2000). Haritadan açılan dosya her zaman 300 kullanır |
 | `--html [path]` | Sunucu açmak yerine tek bir HTML dosyası yaz (varsayılan ad: `<dosya adı>.linelapse.html`; depo veya klasörde `<depo adı>.linelapse.html`) |
 | `--force` | `--html` var olan dosyanın üzerine yazabilsin |
