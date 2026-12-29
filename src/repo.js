@@ -209,14 +209,14 @@ async function inRepo(repo, path) {
  * Is `path` a folder or a file at `rev`? git knows about what the disk no longer has.
  * `at` is set when git answered "file", so the film does not depend on what is on disk now.
  */
-export async function kindOf({ repo, path, rev = 'HEAD' }) {
+export async function kindOf({ repo, path, rev = 'HEAD', until }) {
   const disk = { folder: isDirectory(resolve(repo ?? '.', path)) };
   // Bad arguments are reported by the film builder.
   if (rev.startsWith('-') || (repo && !existsSync(repo))) return disk;
   try {
     const found = await inRepo(repo, path);
     const { top } = found;
-    const sha = await resolveCommit(top, rev);
+    const sha = await resolveCommit(top, rev, until);
     let type = await git(top, ['cat-file', '-t', `${sha}:${found.path}`]).then((o) => o.toString().trim(), () => null);
     if (!type) {
       // Gone at this revision: see what the last commit that touched it removed.
@@ -235,12 +235,12 @@ export async function kindOf({ repo, path, rev = 'HEAD' }) {
  * The history of a whole repository or one folder: paths and line counts only, never file text.
  * Returns { data, fileFilm } where fileFilm(index) is the line film of data.files[index].
  */
-export async function buildRepo({ repo, dir, rev = 'HEAD', since, max = 2000, redactAuthors = false, warn = () => {} }) {
+export async function buildRepo({ repo, dir, rev = 'HEAD', since, until, max = 2000, redactAuthors = false, warn = () => {} }) {
   if (rev.startsWith('-')) throw new UserError(`Invalid revision: ${rev}`, 2);
   if (repo && !existsSync(repo)) throw new UserError(`No such directory: ${repo}`);
   // A folder that has since been deleted still has a history.
   const { top, path: prefix } = await inRepo(repo, dir);
-  const sha = await resolveCommit(top, rev);
+  const sha = await resolveCommit(top, rev, until);
   const { commits, sides, files, start, changes, skipped, truncated } = await collect(top, sha, prefix, since, max)
     .catch((error) => explainPartialClone(top, error));
 

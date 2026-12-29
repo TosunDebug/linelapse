@@ -16,6 +16,7 @@ With a folder: only that folder. With a file: the file, line by line.
   --repo <dir>       repository (the file path is relative to it)
   --rev <rev>        end at this revision (default: HEAD)
   --since <date>     only commits after this date
+  --until YYYY-MM-DD end at the last first-parent commit through this UTC day (committer date)
   --max <n>          at most n commits, newest kept (default: 300; repository: 2000)
   --html [path]      write a single HTML file instead of serving
   --force            let --html overwrite an existing file
@@ -27,7 +28,7 @@ With a folder: only that folder. With a file: the file, line by line.
 `;
 
 const OPTIONS = {
-  repo: { type: 'string' }, rev: { type: 'string' }, since: { type: 'string' }, max: { type: 'string' },
+  repo: { type: 'string' }, rev: { type: 'string' }, since: { type: 'string' }, until: { type: 'string' }, max: { type: 'string' },
   html: { type: 'string' }, force: { type: 'boolean' }, json: { type: 'boolean' }, port: { type: 'string' },
   'no-open': { type: 'boolean' }, 'redact-authors': { type: 'boolean' }, help: { type: 'boolean' }, version: { type: 'boolean' },
 };
@@ -111,11 +112,12 @@ async function run(argv) {
   const port = values.port === undefined ? 0 : integer('port', values.port, 0, 65535);
   const slow = process.stderr.isTTY ? setTimeout(() => process.stderr.write('Reading history...\n'), 1000) : undefined;
   const [input] = positionals;
-  const { folder, at } = input === undefined ? { folder: true } : await kindOf({ repo: values.repo, path: input, rev: values.rev });
+  const { folder, at } = input === undefined ? { folder: true } : await kindOf({ repo: values.repo, path: input, rev: values.rev, until: values.until });
   const options = {
     repo: values.repo,
     rev: values.rev,
     since: values.since,
+    until: values.until,
     max: values.max === undefined ? undefined : integer('max', values.max, 1, 100000),
     redactAuthors: values['redact-authors'],
     warn: (message) => process.stderr.write(`linelapse: ${message}\n`),

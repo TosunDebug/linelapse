@@ -120,3 +120,40 @@ test('a folder with --html writes the map page without any source text', { skip:
   assert.equal(run(r.dir, 'src/a.js', '--html', 'out.html', '--force').status, 0);
   assert.ok(written().includes(line));
 });
+
+test('--until pins one UTC snapshot before classifying files, folders and repository maps', (t) => {
+  const r = makeRepo(t);
+  const commit = (subject, date) => {
+    const original = process.env.GIT_COMMITTER_DATE;
+    try {
+      process.env.GIT_COMMITTER_DATE = date;
+      r.commit(subject, '--date', subject === 'boundary' ? '2024-03-02T10:00:00Z' : date);
+    } finally {
+      if (original === undefined) delete process.env.GIT_COMMITTER_DATE;
+      else process.env.GIT_COMMITTER_DATE = original;
+    }
+  };
+  r.write('src/x', 'one\n');
+  commit('start', '2024-02-28T00:00:00Z');
+  r.write('src/x', 'two\n');
+  commit('boundary', '2024-02-29T23:59:59Z');
+  const expected = r.git('rev-parse', 'HEAD').trim();
+  r.git('rm', 'src/x');
+  r.write('src/x/child', 'later\n');
+  commit('next day', '2024-03-01T00:00:00Z');
+  for (const paths of [[], ['src'], ['src/x']]) {
+    const out = run(r.dir, ...paths, '--json', '--until', '2024-02-29', '--since', '2024-02-29T00:00:00Z');
+    assert.equal(out.status, 0, out.stderr);
+    const data = JSON.parse(out.stdout);
+    assert.deepEqual(data.commits.map((c) => c.subject), ['boundary']);
+    if (paths[0] === 'src/x') assert.equal(data.file, 'src/x');
+    else assert.equal(data.rev, expected);
+    assert.doesNotMatch(out.stdout, /next day|src\/x\/child/);
+  }
+  const prev = run(r.dir, '--json', '--until', '2024-03-01', '--rev', 'HEAD~2');
+  assert.equal(JSON.parse(prev.stdout).commits.at(-1).subject, 'start');
+  assert.equal(run(r.dir, '--json', '--until', '2024-02-27').status, 1);
+  for (const date of ['2024-02-30', '2023-02-29', 'today', '', '-1']) {
+    assert.equal(run(r.dir, '--json', '--until=' + date).status, 2, date);
+  }
+});
