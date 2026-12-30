@@ -160,6 +160,10 @@ Sonra örneğin "bu depo nasıl büyüdü?", "src/app.js nasıl evrildi?" veya "
 
 Bir dosyanın geçmişini oynatma fikri [pomber/git-history](https://github.com/pomber/git-history) projesinden gelir. Ondan kod alınmadı.
 
+## Ücretli tamamlayıcı
+
+[Release Notes](https://tools.webboss.com.tr/tr/tools/release-notes) bu projeden ayrı, ücretli bir üründür. Git günlüğünü yükle, commitleri müşterinin anladığı cümlelere çevir; web sayfası, e-posta, CHANGELOG veya GitHub sürümü olarak al. Satış henüz açılmadı. Bu depo ücretsiz ve MIT lisanslı kalır.
+
 ## Lisans
 
 [MIT](https://github.com/TosunDebug/linelapse/blob/main/LICENSE). Üçüncü taraf bileşenler [THIRD_PARTY.md](https://github.com/TosunDebug/linelapse/blob/main/THIRD_PARTY.md) dosyasında. Demolar, [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python) deposunun geçmişini gösterir, MIT ([lisans metni](https://github.com/TosunDebug/linelapse/blob/main/docs/DEMO_SOURCE_LICENSE)).

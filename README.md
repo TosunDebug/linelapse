@@ -158,6 +158,10 @@ Then ask, for example, "how did this repository grow?", "how did src/app.js evol
 
 The idea of replaying a file's history comes from [pomber/git-history](https://github.com/pomber/git-history). No code was taken from it.
 
+## Paid companion
+
+[Release Notes](https://tools.webboss.com.tr/tools/release-notes) is a separate paid product. Paste your git log, turn commits into sentences customers understand and export a web page, e-mail, CHANGELOG or GitHub release. Sales are not open yet. This repository stays free under the MIT license.
+
 ## License
 
 [MIT](https://github.com/TosunDebug/linelapse/blob/main/LICENSE). Third-party components are listed in [THIRD_PARTY.md](https://github.com/TosunDebug/linelapse/blob/main/THIRD_PARTY.md). The demos show the history of [claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python), MIT ([license text](https://github.com/TosunDebug/linelapse/blob/main/docs/DEMO_SOURCE_LICENSE)).
